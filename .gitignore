@@ -1,0 +1,29 @@
+# Claude (kept local only)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# OS / editors
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+
+# Android / Gradle
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.iml
+*.apk
+*.aab
+
+# .NET
+pc/**/bin/
+pc/**/obj/
+pc/.vs/
+*.user
+*.suo

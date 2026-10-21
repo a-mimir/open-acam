@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Items are references, so they are localized through strings.xml. -->
+    <string-array name="language_entries" translatable="false">
+        <item>@string/language_system</item>
+        <item>@string/language_english</item>
+        <item>@string/language_spanish</item>
+    </string-array>
+
+    <!-- Must match AppLanguage.value -->
+    <string-array name="language_values" translatable="false">
+        <item>system</item>
+        <item>en</item>
+        <item>es</item>
+    </string-array>
+</resources>

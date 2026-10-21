@@ -1,0 +1,513 @@
+OpenACam diagnostics report
+App version: 0.1.0
+Generated: 2026-10-21T20:16:32.014Z
+
+== Device ==
+Manufacturer: HUAWEI
+Model: STK-LX3
+Device: HWSTK-HF
+Hardware: kirin710
+Android: 10 (API 29)
+Build: STK-L03DV 10.0.0.282(C25E5R1P4)
+
+== Measured frame rates ==
+camera 0 YUV_420_888 1280x720 @ 30-30: 29.6 fps
+camera 0 YUV_420_888 1920x1080 @ 30-30: 30.0 fps
+camera 0 JPEG 1280x720 @ 30-30: 16.0 fps
+camera 0 JPEG 1920x1080 @ 30-30: 14.8 fps
+camera 0 H.264 1280x720 @ 30-30: 30.0 fps
+camera 0 H.264 1920x1080 @ 30-30: 29.6 fps
+camera 0 H.264 1280x720 @ 120-120 high-speed capped to 60: 60.0 fps
+camera 0 H.264 1280x720 @ 120-120 high-speed: 118.3 fps
+camera 1 YUV_420_888 1280x720 @ 30-30: 30.0 fps
+camera 1 YUV_420_888 1920x1080 @ 30-30: 30.0 fps
+camera 1 JPEG 1280x720 @ 30-30: 26.3 fps
+camera 1 JPEG 1920x1080 @ 30-30: 20.4 fps
+camera 1 H.264 1280x720 @ 30-30: 30.0 fps
+camera 1 H.264 1920x1080 @ 30-30: 29.9 fps
+camera 2 YUV_420_888 1280x720 @ 30-30: 30.0 fps
+camera 2 YUV_420_888 1920x1080 @ 30-30: 29.6 fps
+camera 2 JPEG 1280x720 @ 30-30: 15.2 fps
+camera 2 JPEG 1920x1080 @ 30-30: 13.6 fps
+camera 2 H.264 1280x720 @ 30-30: 30.0 fps
+camera 2 H.264 1920x1080 @ 30-30: 29.6 fps
+camera 2 H.264 1280x720 @ 120-120 high-speed capped to 60: 60.4 fps
+camera 2 H.264 1280x720 @ 120-120 high-speed: 118.0 fps
+camera 3 YUV_420_888 1280x720 @ 30-30: 30.4 fps
+camera 3 YUV_420_888 1920x1080 @ 30-30: 30.4 fps
+camera 3 JPEG 1280x720 @ 30-30: 17.6 fps
+camera 3 JPEG 1920x1080 @ 30-30: 14.8 fps
+camera 3 H.264 1280x720 @ 30-30: 30.0 fps
+camera 3 H.264 1920x1080 @ 30-30: 30.3 fps
+camera 4 YUV_420_888 1280x720 @ 30-30: 28.0 fps
+camera 4 JPEG 1280x720 @ 30-30: 27.2 fps
+camera 4 H.264 1280x720 @ 30-30: 28.0 fps
+
+== Camera 0 (back, listed) ==
+Hardware level: LIMITED
+Capabilities: BACKWARD_COMPATIBLE, MANUAL_POST_PROCESSING, CONSTRAINED_HIGH_SPEED_VIDEO, LOGICAL_MULTI_CAMERA
+Sensor orientation: 90
+Physical camera ids: 2, 3, 4
+Focal lengths (mm): 5.3
+Apertures: f/1.8
+Pixel array: 8000x6000
+ISO range: [50, 3200]
+Exposure time range: 100.0 us - 1000.00 ms
+Max frame duration: 9000.00 ms
+AE target fps ranges: 12-12, 14-14, 12-15, 15-15, 14-20, 20-20, 14-25, 25-25, 14-28, 28-28, 14-30, 30-30
+AE modes: OFF, ON, ON_AUTO_FLASH, ON_ALWAYS_FLASH
+AF modes: OFF, AUTO, MACRO, CONTINUOUS_VIDEO, CONTINUOUS_PICTURE
+AWB modes: AUTO, OFF, INCANDESCENT, FLUORESCENT, DAYLIGHT, CLOUDY_DAYLIGHT
+Anti-banding modes: AUTO, 50HZ, 60HZ
+Video stabilization: OFF, ON
+Optical stabilization: OFF
+Noise reduction: OFF, FAST, HIGH_QUALITY
+Edge modes: OFF, FAST, HIGH_QUALITY
+Exposure compensation: [-4, 4] step 1/2
+Max regions AE/AF/AWB: 1/1/0
+Min focus distance (diopters): 14.0
+Max digital zoom: 6.0x
+Zoom ratio range: not reported
+Flash: yes
+High-speed video: 1280x720 @ 30-120, 1280x720 @ 120-120
+Outputs YUV_420_888:
+  3968x2976: max 15.0 fps
+  4000x2256: max 15.0 fps
+  2992x2992: max 20.0 fps
+  3264x2448: max 20.0 fps
+  4000x1840: max 20.0 fps
+  2816x2112: max 30.0 fps
+  2816x1584: max 30.0 fps
+  2048x1536: max 30.0 fps
+  1920x1080: max 30.0 fps
+  1920x896: max 30.0 fps
+  1440x1080: max 30.0 fps
+  1536x864: max 30.0 fps
+  1280x960: max 30.0 fps
+  1552x720: max 30.0 fps
+  1280x720: max 30.0 fps
+  960x720: max 30.0 fps
+  720x720: max 30.0 fps
+  640x480: max 30.0 fps
+  736x412: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+Outputs JPEG:
+  8000x6000: max 12.0 fps, stall 33.33 ms
+  4000x3000: max 15.0 fps, stall 33.33 ms
+  4000x2256: max 15.0 fps, stall 33.33 ms
+  2992x2992: max 20.0 fps, stall 33.33 ms
+  3264x2448: max 20.0 fps, stall 33.33 ms
+  4000x1840: max 20.0 fps, stall 33.33 ms
+  2816x2112: max 20.0 fps, stall 33.33 ms
+  2560x1920: max 30.0 fps, stall 33.33 ms
+  2816x1584: max 30.0 fps, stall 33.33 ms
+  1920x1920: max 30.0 fps, stall 33.33 ms
+  2560x1232: max 30.0 fps, stall 33.33 ms
+  2048x1536: max 30.0 fps, stall 33.33 ms
+  1920x1080: max 30.0 fps, stall 33.33 ms
+  1920x896: max 30.0 fps, stall 33.33 ms
+  1536x864: max 30.0 fps, stall 33.33 ms
+  1280x720: max 30.0 fps, stall 33.33 ms
+  640x480: max 30.0 fps, stall 33.33 ms
+  320x240: max 30.0 fps, stall 33.33 ms
+Outputs MediaCodec:
+  3968x2976: max 15.0 fps
+  4000x2256: max 15.0 fps
+  2992x2992: max 20.0 fps
+  3264x2448: max 20.0 fps
+  4000x1840: max 20.0 fps
+  2816x2112: max 30.0 fps
+  2816x1584: max 30.0 fps
+  2048x1536: max 30.0 fps
+  1920x1080: max 30.0 fps
+  1920x896: max 30.0 fps
+  1440x1080: max 30.0 fps
+  1536x864: max 30.0 fps
+  1280x960: max 30.0 fps
+  1552x720: max 30.0 fps
+  1280x720: max 30.0 fps
+  960x720: max 30.0 fps
+  720x720: max 30.0 fps
+  640x480: max 30.0 fps
+  736x412: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+
+== Camera 1 (front, listed) ==
+Hardware level: LIMITED
+Capabilities: BACKWARD_COMPATIBLE, MANUAL_POST_PROCESSING
+Sensor orientation: 270
+Physical camera ids: none
+Focal lengths (mm): 3.0
+Apertures: f/2.2
+Pixel array: 4608x3456
+ISO range: [50, 3200]
+Exposure time range: 100.0 us - 1000.00 ms
+Max frame duration: 200.00 ms
+AE target fps ranges: 12-12, 14-14, 12-15, 15-15, 14-20, 20-20, 14-25, 25-25, 14-28, 28-28, 14-30, 30-30
+AE modes: OFF, ON
+AF modes: OFF
+AWB modes: AUTO, OFF, INCANDESCENT, FLUORESCENT, DAYLIGHT, CLOUDY_DAYLIGHT
+Anti-banding modes: AUTO, 50HZ, 60HZ
+Video stabilization: OFF, ON
+Optical stabilization: OFF
+Noise reduction: OFF, FAST, HIGH_QUALITY
+Edge modes: OFF, FAST, HIGH_QUALITY
+Exposure compensation: [-4, 4] step 1/2
+Max regions AE/AF/AWB: 1/0/0
+Min focus distance (diopters): 0.0
+Max digital zoom: 6.0x
+Zoom ratio range: not reported
+Flash: no
+High-speed video: none
+Outputs YUV_420_888:
+  2304x1728: max 14.2 fps
+  1920x1080: max 30.0 fps
+  1920x880: max 30.0 fps
+  1440x1080: max 30.0 fps
+  1280x960: max 30.0 fps
+  1552x720: max 30.0 fps
+  1504x688: max 30.0 fps
+  1280x720: max 30.0 fps
+  960x720: max 30.0 fps
+  720x720: max 30.0 fps
+  640x480: max 30.0 fps
+  544x408: max 30.0 fps
+  400x400: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+Outputs JPEG:
+  4608x3456: max 20.0 fps, stall 33.33 ms
+  4608x2592: max 20.0 fps, stall 33.33 ms
+  3456x3456: max 20.0 fps, stall 33.33 ms
+  4608x2112: max 20.0 fps, stall 33.33 ms
+  2304x1728: max 30.0 fps, stall 33.33 ms
+  1920x1440: max 30.0 fps, stall 33.33 ms
+  1920x1080: max 30.0 fps, stall 33.33 ms
+  1920x880: max 30.0 fps, stall 33.33 ms
+  1280x720: max 30.0 fps, stall 33.33 ms
+  640x480: max 30.0 fps, stall 33.33 ms
+  320x240: max 30.0 fps, stall 33.33 ms
+Outputs MediaCodec:
+  2304x1728: max 14.2 fps
+  1920x1080: max 30.0 fps
+  1920x880: max 30.0 fps
+  1440x1080: max 30.0 fps
+  1280x960: max 30.0 fps
+  1552x720: max 30.0 fps
+  1504x688: max 30.0 fps
+  1280x720: max 30.0 fps
+  960x720: max 30.0 fps
+  720x720: max 30.0 fps
+  640x480: max 30.0 fps
+  544x408: max 30.0 fps
+  400x400: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+
+== Camera 2 (back, listed) ==
+Hardware level: LIMITED
+Capabilities: BACKWARD_COMPATIBLE, MANUAL_POST_PROCESSING, CONSTRAINED_HIGH_SPEED_VIDEO
+Sensor orientation: 90
+Physical camera ids: none
+Focal lengths (mm): 5.3
+Apertures: f/1.8
+Pixel array: 8000x6000
+ISO range: [50, 3200]
+Exposure time range: 100.0 us - 1000.00 ms
+Max frame duration: 9000.00 ms
+AE target fps ranges: 12-12, 14-14, 12-15, 15-15, 14-20, 20-20, 14-25, 25-25, 14-28, 28-28, 14-30, 30-30
+AE modes: OFF, ON
+AF modes: OFF, AUTO, MACRO, CONTINUOUS_VIDEO, CONTINUOUS_PICTURE
+AWB modes: AUTO, OFF, INCANDESCENT, FLUORESCENT, DAYLIGHT, CLOUDY_DAYLIGHT
+Anti-banding modes: AUTO, 50HZ, 60HZ
+Video stabilization: OFF, ON
+Optical stabilization: OFF
+Noise reduction: OFF, FAST, HIGH_QUALITY
+Edge modes: OFF, FAST, HIGH_QUALITY
+Exposure compensation: [-4, 4] step 1/2
+Max regions AE/AF/AWB: 1/1/0
+Min focus distance (diopters): 14.0
+Max digital zoom: 6.0x
+Zoom ratio range: not reported
+Flash: no
+High-speed video: 1280x720 @ 30-120, 1280x720 @ 120-120
+Outputs YUV_420_888:
+  3968x2976: max 15.0 fps
+  4000x2256: max 15.0 fps
+  2992x2992: max 20.0 fps
+  3264x2448: max 20.0 fps
+  4000x1840: max 20.0 fps
+  2816x1584: max 20.0 fps
+  2048x1536: max 20.0 fps
+  1920x1080: max 30.0 fps
+  1920x896: max 30.0 fps
+  1440x1080: max 30.0 fps
+  1536x864: max 30.0 fps
+  1280x960: max 30.0 fps
+  1552x720: max 30.0 fps
+  1280x720: max 30.0 fps
+  960x720: max 30.0 fps
+  720x720: max 30.0 fps
+  640x480: max 30.0 fps
+  736x412: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+Outputs JPEG:
+  8000x6000: max 20.0 fps, stall 33.33 ms
+  4000x3000: max 15.0 fps, stall 33.33 ms
+  4000x2256: max 15.0 fps, stall 33.33 ms
+  2992x2992: max 20.0 fps, stall 33.33 ms
+  3264x2448: max 20.0 fps, stall 33.33 ms
+  4000x1840: max 20.0 fps, stall 33.33 ms
+  2560x1920: max 30.0 fps, stall 33.33 ms
+  1920x1920: max 30.0 fps, stall 33.33 ms
+  2560x1232: max 30.0 fps, stall 33.33 ms
+  2048x1536: max 30.0 fps, stall 33.33 ms
+  1920x1080: max 30.0 fps, stall 33.33 ms
+  1920x896: max 30.0 fps, stall 33.33 ms
+  1536x864: max 30.0 fps, stall 33.33 ms
+  1280x720: max 30.0 fps, stall 33.33 ms
+  640x480: max 30.0 fps, stall 33.33 ms
+  320x240: max 30.0 fps, stall 33.33 ms
+Outputs MediaCodec:
+  3968x2976: max 15.0 fps
+  4000x2256: max 15.0 fps
+  2992x2992: max 20.0 fps
+  3264x2448: max 20.0 fps
+  4000x1840: max 20.0 fps
+  2816x1584: max 20.0 fps
+  2048x1536: max 20.0 fps
+  1920x1080: max 30.0 fps
+  1920x896: max 30.0 fps
+  1440x1080: max 30.0 fps
+  1536x864: max 30.0 fps
+  1280x960: max 30.0 fps
+  1552x720: max 30.0 fps
+  1280x720: max 30.0 fps
+  960x720: max 30.0 fps
+  720x720: max 30.0 fps
+  640x480: max 30.0 fps
+  736x412: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+
+== Camera 3 (back, listed) ==
+Hardware level: LIMITED
+Capabilities: BACKWARD_COMPATIBLE, MANUAL_POST_PROCESSING, RAW
+Sensor orientation: 90
+Physical camera ids: none
+Focal lengths (mm): 1.8
+Apertures: f/2.4
+Pixel array: 3264x2448
+ISO range: [50, 3200]
+Exposure time range: 10.0 us - 1000.00 ms
+Max frame duration: 9000.00 ms
+AE target fps ranges: 12-12, 14-14, 12-15, 15-15, 14-20, 20-20, 14-25, 25-25, 14-28, 28-28, 14-30, 30-30
+AE modes: OFF, ON
+AF modes: OFF
+AWB modes: AUTO, OFF, INCANDESCENT, FLUORESCENT, DAYLIGHT, CLOUDY_DAYLIGHT
+Anti-banding modes: AUTO, 50HZ, 60HZ
+Video stabilization: OFF, ON
+Optical stabilization: OFF
+Noise reduction: OFF, FAST, HIGH_QUALITY
+Edge modes: OFF, FAST, HIGH_QUALITY
+Exposure compensation: [-4, 4] step 1/2
+Max regions AE/AF/AWB: 1/0/0
+Min focus distance (diopters): 0.0
+Max digital zoom: 6.0x
+Zoom ratio range: not reported
+Flash: no
+High-speed video: none
+Outputs YUV_420_888:
+  3264x2448: max 20.0 fps
+  3264x1840: max 20.0 fps
+  2448x2448: max 20.0 fps
+  2592x1952: max 30.0 fps
+  3264x1504: max 20.0 fps
+  2048x1536: max 30.0 fps
+  1920x1080: max 30.0 fps
+  1920x896: max 30.0 fps
+  1440x1080: max 30.0 fps
+  1536x864: max 30.0 fps
+  1280x960: max 30.0 fps
+  1552x720: max 30.0 fps
+  1504x688: max 30.0 fps
+  1280x720: max 30.0 fps
+  960x720: max 30.0 fps
+  960x540: max 30.0 fps
+  720x720: max 30.0 fps
+  720x540: max 30.0 fps
+  640x480: max 30.0 fps
+  736x412: max 30.0 fps
+  640x360: max 30.0 fps
+  544x408: max 30.0 fps
+  480x360: max 30.0 fps
+  400x400: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+Outputs JPEG:
+  3264x2448: max 15.0 fps, stall 33.33 ms
+  3264x1840: max 20.0 fps, stall 33.33 ms
+  2448x2448: max 20.0 fps, stall 33.33 ms
+  3264x1504: max 20.0 fps, stall 33.33 ms
+  2048x1536: max 20.0 fps, stall 33.33 ms
+  1920x1080: max 30.0 fps, stall 33.33 ms
+  1600x1200: max 30.0 fps, stall 33.33 ms
+  1920x896: max 30.0 fps, stall 33.33 ms
+  1280x720: max 30.0 fps, stall 33.33 ms
+  640x480: max 30.0 fps, stall 33.33 ms
+  320x240: max 30.0 fps, stall 33.33 ms
+Outputs MediaCodec:
+  3264x2448: max 20.0 fps
+  3264x1840: max 20.0 fps
+  2448x2448: max 20.0 fps
+  2592x1952: max 30.0 fps
+  3264x1504: max 20.0 fps
+  2048x1536: max 30.0 fps
+  1920x1080: max 30.0 fps
+  1920x896: max 30.0 fps
+  1440x1080: max 30.0 fps
+  1536x864: max 30.0 fps
+  1280x960: max 30.0 fps
+  1552x720: max 30.0 fps
+  1504x688: max 30.0 fps
+  1280x720: max 30.0 fps
+  960x720: max 30.0 fps
+  960x540: max 30.0 fps
+  720x720: max 30.0 fps
+  720x540: max 30.0 fps
+  640x480: max 30.0 fps
+  736x412: max 30.0 fps
+  640x360: max 30.0 fps
+  544x408: max 30.0 fps
+  480x360: max 30.0 fps
+  400x400: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+
+== Camera 4 (back, listed) ==
+Hardware level: LIMITED
+Capabilities: BACKWARD_COMPATIBLE, MANUAL_POST_PROCESSING
+Sensor orientation: 90
+Physical camera ids: none
+Focal lengths (mm): 3.4
+Apertures: f/1.8
+Pixel array: 1648x1236
+ISO range: [50, 3200]
+Exposure time range: 100.0 us - 1000.00 ms
+Max frame duration: 200.00 ms
+AE target fps ranges: 12-12, 14-14, 12-15, 15-15, 14-20, 20-20, 14-25, 25-25, 14-28, 28-28, 14-30, 30-30
+AE modes: OFF, ON
+AF modes: OFF
+AWB modes: AUTO, OFF, INCANDESCENT, FLUORESCENT, DAYLIGHT, CLOUDY_DAYLIGHT
+Anti-banding modes: AUTO, 50HZ, 60HZ
+Video stabilization: OFF, ON
+Optical stabilization: OFF
+Noise reduction: OFF, FAST, HIGH_QUALITY
+Edge modes: OFF, FAST, HIGH_QUALITY
+Exposure compensation: [-4, 4] step 1/2
+Max regions AE/AF/AWB: 1/0/0
+Min focus distance (diopters): 0.0
+Max digital zoom: 6.0x
+Zoom ratio range: not reported
+Flash: no
+High-speed video: none
+Outputs YUV_420_888:
+  1600x1200: max 28.0 fps
+  1280x720: max 28.0 fps
+  960x720: max 28.0 fps
+  720x720: max 28.0 fps
+  640x480: max 30.0 fps
+  544x408: max 30.0 fps
+  400x400: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+Outputs JPEG:
+  1600x1200: max 28.0 fps, stall 33.33 ms
+  1280x720: max 28.0 fps, stall 33.33 ms
+  640x480: max 30.0 fps, stall 33.33 ms
+  320x240: max 30.0 fps, stall 33.33 ms
+Outputs MediaCodec:
+  1600x1200: max 28.0 fps
+  1280x720: max 28.0 fps
+  960x720: max 28.0 fps
+  720x720: max 28.0 fps
+  640x480: max 30.0 fps
+  544x408: max 30.0 fps
+  400x400: max 30.0 fps
+  352x288: max 30.0 fps
+  320x240: max 30.0 fps
+  208x144: max 30.0 fps
+  176x144: max 30.0 fps
+
+== Video encoders ==
+OMX.hisi.video.encoder.avc (video/avc)
+  hardware: yes, software only: no, vendor: yes, surface input: yes
+  width [176, 1920], height [144, 1088], fps [0, 960]
+  bitrate [280000, 30000000] bps, modes: VBR, CBR
+  profiles: Baseline/1, Baseline/1b, Baseline/1.1, Baseline/1.2, Baseline/1.3, Baseline/2, Baseline/2.1, Baseline/2.2, Baseline/3, Baseline/3.1, Baseline/3.2, Baseline/4, Baseline/4.1, Baseline/4.2, Baseline/5, Baseline/5.1, Main/1, Main/1b, Main/1.1, Main/1.2, Main/1.3, Main/2, Main/2.1, Main/2.2, Main/3, Main/3.1, Main/3.2, Main/4, Main/4.1, Main/4.2, Main/5, Main/5.1, High/1, High/1b, High/1.1, High/1.2, High/1.3, High/2, High/2.1, High/2.2, High/3, High/3.1, High/3.2, High/4, High/4.1, High/4.2, High/5, High/5.1
+  max instances: 16
+  1280x720@30: supported, achievable 74.0-163.0 fps
+  1280x720@60: supported, achievable 74.0-163.0 fps
+  1920x1080@30: supported, achievable 42.0-94.0 fps
+  1920x1080@60: supported, achievable 42.0-94.0 fps
+OMX.hisi.video.encoder.hevc (video/hevc)
+  hardware: yes, software only: no, vendor: yes, surface input: yes
+  width [176, 1920], height [144, 1088], fps [0, 960]
+  bitrate [200000, 30000000] bps, modes: VBR, CBR
+  profiles: Main/Main1, Main/Main2, Main/Main2.1, Main/Main3, Main/Main3.1, Main/Main4, Main/Main4.1, Main/Main5, Main/Main5.1, Main/Main5.2, Main/Main6, Main/Main6.1, Main/Main6.2
+  max instances: 16
+  1280x720@30: supported, achievable 59.0-131.0 fps
+  1280x720@60: supported, achievable 59.0-131.0 fps
+  1920x1080@30: supported, achievable 40.0-87.0 fps
+  1920x1080@60: supported, achievable 40.0-87.0 fps
+c2.android.avc.encoder (video/avc)
+  hardware: no, software only: yes, vendor: no, surface input: yes
+  width [16, 2048], height [16, 2048], fps [0, 960]
+  bitrate [1, 12000000] bps, modes: VBR
+  profiles: Baseline/5, ConstrainedBaseline/5, Main/5
+  max instances: 32
+  1280x720@30: supported, achievable 63.0-65.0 fps
+  1280x720@60: supported, achievable 63.0-65.0 fps
+  1920x1080@30: supported, achievable 36.0-36.0 fps
+  1920x1080@60: not supported, achievable 36.0-36.0 fps
+OMX.google.h264.encoder (video/avc)
+  hardware: no, software only: yes, vendor: no, surface input: yes
+  width [16, 2048], height [16, 2048], fps [0, 960]
+  bitrate [1, 12000000] bps, modes: VBR
+  profiles: Baseline/5, ConstrainedBaseline/5, Main/5
+  max instances: 32
+  1280x720@30: supported, achievable 63.0-65.0 fps
+  1280x720@60: supported, achievable 63.0-65.0 fps
+  1920x1080@30: supported, achievable 36.0-36.0 fps
+  1920x1080@60: not supported, achievable 36.0-36.0 fps
+c2.android.hevc.encoder (video/hevc)
+  hardware: no, software only: yes, vendor: no, surface input: yes
+  width [2, 512], height [2, 512], fps [1, 120]
+  bitrate [1, 10000000] bps, modes: CQ, VBR, CBR
+  profiles: Main/Main5.2, MainStill/Main5.2
+  max instances: 32
+  1280x720@30: not supported
+  1280x720@60: not supported
+  1920x1080@30: not supported
+  1920x1080@60: not supported

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="yes">sí</string>
+    <string name="no">no</string>
+    <string name="none">ninguno</string>
+
+    <!-- Main screen -->
+    <string name="main_tagline">Usa tu celular como webcam para tu PC.</string>
+    <string name="main_status_phase0">La transmisión llega en la próxima versión. Por ahora puedes revisar qué soporta tu cámara.</string>
+    <string name="action_diagnostics">Diagnóstico de cámara</string>
+    <string name="action_settings">Configuración</string>
+    <string name="main_version">Versión %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Configuración</string>
+    <string name="pref_category_general">General</string>
+    <string name="pref_language_title">Idioma</string>
+    <string name="language_system">Predeterminado del sistema</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">Diagnóstico de cámara</string>
+    <string name="diagnostics_inspecting">Leyendo las capacidades de la cámara y del codificador…</string>
+    <string name="diagnostics_ready">Listo. Ejecuta la prueba de rendimiento para medir los fps reales.</string>
+    <string name="diagnostics_measure">Medir rendimiento real</string>
+    <string name="diagnostics_measure_hint">Abre cada cámara durante unos segundos. La cámara frontal se levantará.</string>
+    <string name="diagnostics_measuring">Midiendo cámara %1$s: %2$s…</string>
+    <string name="diagnostics_done">Medición terminada.</string>
+    <string name="diagnostics_interrupted">Medición interrumpida. Mantén la app abierta y la pantalla desbloqueada mientras mide.</string>
+    <string name="diagnostics_permission_denied">Permiso de cámara denegado. Solo se muestran las capacidades declaradas.</string>
+    <string name="diagnostics_error">Ocurrió un error: %1$s</string>
+    <string name="diagnostics_summary">Resumen</string>
+    <string name="diagnostics_report">Informe técnico (en inglés, para compartir)</string>
+    <string name="diagnostics_copy">Copiar</string>
+    <string name="diagnostics_share">Compartir</string>
+    <string name="diagnostics_copied">Informe copiado</string>
+    <string name="diagnostics_saved_to">Guardado en: %1$s</string>
+
+    <!-- Diagnostics summary -->
+    <string name="facing_back">trasera</string>
+    <string name="facing_front">frontal</string>
+    <string name="facing_external">externa</string>
+    <string name="facing_unknown">desconocida</string>
+    <string name="summary_camera_header">Cámara %1$s · %2$s</string>
+    <string name="summary_camera_hidden">No aparece en la lista del sistema (oculta)</string>
+    <string name="summary_hw_level">Nivel de soporte Camera2: %1$s</string>
+    <string name="summary_manual_sensor">ISO y obturación manual: %1$s</string>
+    <string name="summary_manual_focus">Enfoque manual: %1$s</string>
+    <string name="summary_fps_ranges">Rangos de fps declarados: %1$s</string>
+    <string name="summary_declares_720p60">Declara 720p a 60 fps: %1$s</string>
+    <string name="summary_declares_1080p30">Declara 1080p a 30 fps: %1$s</string>
+    <string name="summary_high_speed">Video de alta velocidad (solo H.264): %1$s</string>
+    <string name="probe_label_high_speed">" · alta velocidad"</string>
+    <string name="probe_label_capped">" · limitado a %1$d fps"</string>
+    <string name="summary_not_measured">fps reales: aún no medidos</string>
+    <string name="summary_measured">Medido %1$s: %2$.1f fps</string>
+    <string name="summary_measured_failed">Medido %1$s: falló (%2$s)</string>
+    <string name="summary_encoders_header">Codificadores de video</string>
+    <string name="summary_encoder_line">%1$s: %2$s (por hardware: %3$s)</string>
+    <string name="summary_encoder_none">%1$s: ninguno</string>
+</resources>
