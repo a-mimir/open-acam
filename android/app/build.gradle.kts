@@ -37,6 +37,13 @@ android {
         // Generates the locale config from res/values-* so Android 13+ lists the app languages in system settings.
         generateLocaleConfig = true
     }
+
+    // The in-app language picker needs every language installed, so bundles must not split by language.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 kotlin {
@@ -54,4 +61,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

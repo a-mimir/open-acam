@@ -1,0 +1,131 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:OpenAcam.App.ViewModels"
+        xmlns:l="using:OpenAcam.App.Localization"
+        xmlns:c="using:OpenAcam.App.Controls"
+        x:Class="OpenAcam.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="{l:Tr App_Title}"
+        Width="1120" Height="700" MinWidth="860" MinHeight="540"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Margin" Value="0,16,0,2" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </Window.Styles>
+
+  <Grid ColumnDefinitions="340,*">
+
+    <ScrollViewer Grid.Column="0">
+      <StackPanel Margin="20,16" Spacing="8">
+        <TextBlock Text="{l:Tr App_Title}" FontSize="24" FontWeight="Bold" />
+
+        <!-- Phone -->
+        <TextBlock Classes="section" Text="{l:Tr Section_Phone}" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" IsEnabled="{Binding CanEditDevice}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:DeviceItem">
+                <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Button Grid.Column="1" Content="{l:Tr Device_Refresh}" Command="{Binding RefreshDevicesCommand}"
+                  IsEnabled="{Binding CanEditDevice}" />
+        </Grid>
+        <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Content="{Binding ConnectText}" Command="{Binding ToggleConnectionCommand}" />
+
+        <!-- Stream -->
+        <TextBlock Classes="section" Text="{l:Tr Section_Stream}" />
+        <TextBlock Classes="label" Text="{l:Tr Camera_Label}" />
+        <ComboBox ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}" IsEnabled="{Binding IsConnected}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:CameraItem">
+              <TextBlock Text="{Binding Display}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <TextBlock Classes="label" Text="{l:Tr Codec_Label}" />
+        <ComboBox ItemsSource="{Binding Codecs}" SelectedItem="{Binding SelectedCodec}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:CodecItem">
+              <TextBlock Text="{Binding Display}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4">
+          <TextBlock Classes="label" Text="{l:Tr Resolution_Label}" />
+          <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr Fps_Label}" />
+          <ComboBox Grid.Row="1" ItemsSource="{Binding Resolutions}" SelectedItem="{Binding SelectedResolution}"
+                    IsEnabled="{Binding IsConnected}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ResolutionItem">
+                <TextBlock Text="{Binding Display}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding FrameRates}" SelectedItem="{Binding SelectedFrameRate}"
+                    IsEnabled="{Binding IsConnected}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:FrameRateItem">
+                <TextBlock Text="{Binding Display}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+
+        <StackPanel IsVisible="{Binding IsMjpeg}" Spacing="2">
+          <TextBlock Classes="label" Text="{Binding QualityText}" />
+          <Slider Minimum="50" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding JpegQuality}" />
+        </StackPanel>
+        <StackPanel IsVisible="{Binding !IsMjpeg}" Spacing="2">
+          <TextBlock Classes="label" Text="{Binding BitrateText}" />
+          <Slider Minimum="2" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding BitrateMbps}" />
+        </StackPanel>
+
+        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Content="{Binding StreamText}" Command="{Binding ToggleStreamCommand}" />
+
+        <!-- Preview -->
+        <TextBlock Classes="section" Text="{l:Tr Section_Preview}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="{l:Tr Rotate}" Command="{Binding RotateCommand}" />
+          <ToggleButton Content="{l:Tr Mirror}" IsChecked="{Binding Mirror}" />
+        </StackPanel>
+
+        <!-- Language -->
+        <TextBlock Classes="section" Text="{l:Tr Section_Language}" />
+        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:LanguageItem">
+              <TextBlock Text="{Binding Display}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Grid Grid.Column="1" RowDefinitions="*,Auto">
+      <c:VideoView x:Name="Video" Rotation="{Binding Rotation}" Mirror="{Binding Mirror}" />
+      <TextBlock Text="{l:Tr Preview_Empty}" IsVisible="{Binding !IsStreaming}" Foreground="#B0B0B0"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="24" />
+      <StackPanel Grid.Row="1" Margin="16,10" Spacing="2">
+        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding StatsText}" Opacity="0.7" FontSize="12" />
+      </StackPanel>
+    </Grid>
+
+  </Grid>
+</Window>

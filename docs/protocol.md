@@ -6,12 +6,13 @@ This document is the source of truth for `android/` and `pc/`. Any change update
 
 ## Transport
 
-- TCP. The phone is the server, the PC is the client.
-- Default port: **47800**.
-- **USB**: the PC runs `adb forward tcp:<localPort> tcp:47800` and connects to `127.0.0.1:<localPort>`.
-- **WiFi** (phase 3): the PC connects to `<phoneIp>:47800`, discovered through mDNS service type `_openacam._tcp`.
-- When WiFi mode is off, the phone binds to `127.0.0.1` only, so the stream is reachable only through ADB.
+The phone is the server, the PC is the client. Both transports carry the same byte stream.
+
+- **USB**: the phone listens on the abstract Unix socket **`openacam`**. The PC runs `adb forward tcp:0 localabstract:openacam` (adb prints the allocated local port) and connects to `127.0.0.1:<localPort>`.
+  - The phone only accepts peers whose uid is `shell` (2000, adbd) or `root` (0). Other apps on the phone cannot connect, so USB needs no PIN.
+- **WiFi** (phase 3): TCP port **47800**, discovered through mDNS service type `_openacam._tcp`, protected by PIN pairing.
 - One client at a time. A second connection gets `ERROR` with code `busy` and is closed.
+- The PC can open the phone app and start the server with `adb shell am start -n dev.openacam/.ui.MainActivity --ez dev.openacam.extra.START_SERVER true`.
 
 ## Framing
 
@@ -59,14 +60,17 @@ All integers are big-endian. Every message has an 8-byte header followed by the 
       "facing": "back",
       "sensorOrientation": 90,
       "modes": [
-        { "width": 1280, "height": 720, "fps": [30, 60] },
-        { "width": 1920, "height": 1080, "fps": [30] }
+        { "width": 1280, "height": 720, "mjpeg": [15, 20, 25, 30], "h264": [15, 20, 25, 30, 60, 120] },
+        { "width": 1920, "height": 1080, "mjpeg": [15, 20, 25, 30], "h264": [15, 20, 25, 30] }
       ]
     }
-  ],
-  "codecs": ["mjpeg", "h264"]
+  ]
 }
 ```
+
+- `facing`: `back`, `front`, `external` or `unknown`.
+- Each mode lists the frame rates available per codec. A codec missing from a mode is not available at that size. H.264 can reach higher rates than MJPEG because it may use a constrained high-speed camera session.
+- Only standard video sizes are listed (for example 640x480, 1280x720, 1920x1080), not every size the sensor supports.
 
 `START_STREAM`:
 
@@ -109,7 +113,7 @@ Frame data:
 - `mjpeg`: one complete JPEG image (SOI to EOI). Every frame has `KEYFRAME` set.
 - `h264`: one access unit in Annex-B format (`00 00 00 01` start codes).
 
-`rotation` is the clockwise rotation in degrees (0, 90, 180, 270) the PC applies to get an upright image. Mirroring is a PC-side setting.
+`rotation` is the clockwise rotation in degrees (0, 90, 180, 270) the PC applies to get an upright image. Mirroring is a PC-side setting. Frames are sent in the sensor's native landscape orientation; in protocol version 1 the phone always reports `rotation: 0` and the user rotates on the PC.
 
 ## Session flow
 

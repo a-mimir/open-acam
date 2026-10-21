@@ -1,14 +1,11 @@
 package dev.openacam.diagnostics
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.ImageFormat
-import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
-import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
 import android.media.ImageReader
 import android.media.MediaCodec
@@ -20,17 +17,15 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.Range
 import android.view.Surface
-import java.util.concurrent.Executor
+import dev.openacam.camera.OpenedCamera
+import dev.openacam.camera.OpenedSession
+import dev.openacam.camera.createSessionAsync
+import dev.openacam.camera.openCameraAsync
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 data class ProbeSpec(
     val cameraId: String,
@@ -75,8 +70,8 @@ class FrameRateProbe(context: Context) {
                 val specs = plan(camera)
                 if (specs.isEmpty()) continue
                 onProgress(specs.first())
-                val device = try {
-                    openCamera(camera.id, handler)
+                val opened: OpenedCamera = try {
+                    manager.openCameraAsync(camera.id, handler)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -87,13 +82,13 @@ class FrameRateProbe(context: Context) {
                     for (spec in specs) {
                         onProgress(spec)
                         results += if (spec.format == StreamFormat.ENCODER_SURFACE) {
-                            measureEncoder(device, spec, handler)
+                            measureEncoder(opened.device, spec, handler)
                         } else {
-                            measureReader(device, spec, handler)
+                            measureReader(opened.device, spec, handler)
                         }
                     }
                 } finally {
-                    device.close()
+                    opened.close()
                 }
             }
         } finally {
@@ -212,11 +207,10 @@ class FrameRateProbe(context: Context) {
         handler: Handler,
         frames: AtomicInteger,
     ): ProbeResult {
-        var session: ProbeSession? = null
+        var session: OpenedSession? = null
         try {
             val sessionType = if (spec.highSpeed) SessionConfiguration.SESSION_HIGH_SPEED else SessionConfiguration.SESSION_REGULAR
-            session = withTimeoutOrNull(SESSION_TIMEOUT_MS) { createSession(device, surface, sessionType, handler) }
-                ?: return ProbeResult(spec, null, "Timed out configuring the capture session")
+            session = device.createSessionAsync(surface, sessionType, handler)
             val request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
                 addTarget(surface)
                 set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, spec.fpsRange)
@@ -240,81 +234,11 @@ class FrameRateProbe(context: Context) {
         } catch (e: Exception) {
             return ProbeResult(spec, null, describe(e))
         } finally {
-            withContext(NonCancellable) {
-                session?.let {
-                    runCatching { it.session.stopRepeating() }
-                    it.session.close()
-                    withTimeoutOrNull(SESSION_TIMEOUT_MS) { it.closed.await() }
-                }
-            }
+            session?.close()
         }
     }
-
-    private class ProbeSession(val session: CameraCaptureSession, val closed: CompletableDeferred<Unit>)
-
-    private suspend fun createSession(
-        device: CameraDevice,
-        surface: Surface,
-        sessionType: Int,
-        handler: Handler,
-    ): ProbeSession = suspendCancellableCoroutine { cont ->
-        val closed = CompletableDeferred<Unit>()
-        val callback = object : CameraCaptureSession.StateCallback() {
-            override fun onConfigured(session: CameraCaptureSession) {
-                if (cont.isActive) cont.resume(ProbeSession(session, closed)) else session.close()
-            }
-
-            override fun onConfigureFailed(session: CameraCaptureSession) {
-                closed.complete(Unit)
-                if (cont.isActive) {
-                    cont.resumeWithException(IllegalStateException("Capture session configuration failed"))
-                }
-            }
-
-            override fun onClosed(session: CameraCaptureSession) {
-                closed.complete(Unit)
-            }
-        }
-        val config = SessionConfiguration(sessionType, listOf(OutputConfiguration(surface)), handler.asExecutor(), callback)
-        device.createCaptureSession(config)
-    }
-
-    @SuppressLint("MissingPermission") // Callers check the CAMERA permission first.
-    private suspend fun openCamera(id: String, handler: Handler): CameraDevice =
-        withTimeoutOrNull(OPEN_TIMEOUT_MS) {
-            suspendCancellableCoroutine { cont ->
-                manager.openCamera(id, object : CameraDevice.StateCallback() {
-                    override fun onOpened(camera: CameraDevice) {
-                        if (cont.isActive) cont.resume(camera) else camera.close()
-                    }
-
-                    override fun onDisconnected(camera: CameraDevice) {
-                        camera.close()
-                        if (cont.isActive) cont.resumeWithException(IllegalStateException("Camera $id disconnected"))
-                    }
-
-                    override fun onError(camera: CameraDevice, error: Int) {
-                        camera.close()
-                        if (cont.isActive) {
-                            cont.resumeWithException(IllegalStateException("Camera $id error ${errorName(error)}"))
-                        }
-                    }
-                }, handler)
-            }
-        } ?: throw IllegalStateException("Timed out opening camera $id")
-
-    private fun Handler.asExecutor(): Executor = Executor { post(it) }
 
     private fun describe(e: Exception): String = e.message ?: e.javaClass.simpleName
-
-    private fun errorName(error: Int): String = when (error) {
-        CameraDevice.StateCallback.ERROR_CAMERA_IN_USE -> "CAMERA_IN_USE"
-        CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE -> "MAX_CAMERAS_IN_USE"
-        CameraDevice.StateCallback.ERROR_CAMERA_DISABLED -> "CAMERA_DISABLED"
-        CameraDevice.StateCallback.ERROR_CAMERA_DEVICE -> "CAMERA_DEVICE"
-        CameraDevice.StateCallback.ERROR_CAMERA_SERVICE -> "CAMERA_SERVICE"
-        else -> error.toString()
-    }
 
     private companion object {
         const val TAG = "FrameRateProbe"
@@ -322,7 +246,5 @@ class FrameRateProbe(context: Context) {
         const val PROBE_BITRATE = 8_000_000
         const val WARMUP_MS = 1_000L
         const val MEASURE_MS = 2_500L
-        const val OPEN_TIMEOUT_MS = 5_000L
-        const val SESSION_TIMEOUT_MS = 5_000L
     }
 }

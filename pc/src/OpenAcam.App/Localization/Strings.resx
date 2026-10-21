@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English UI strings (default and fallback). Every key must exist in Strings.es.resx unless its comment is "invariant". -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <data name="App_Title" xml:space="preserve"><value>OpenACam</value><comment>invariant</comment></data>
+  <data name="Language_English" xml:space="preserve"><value>English</value><comment>invariant</comment></data>
+  <data name="Language_Spanish" xml:space="preserve"><value>Español</value><comment>invariant</comment></data>
+  <data name="Resolution_Value" xml:space="preserve"><value>{0} × {1}</value><comment>invariant</comment></data>
+  <data name="Fps_Value" xml:space="preserve"><value>{0} fps</value><comment>invariant</comment></data>
+
+  <data name="Section_Phone" xml:space="preserve"><value>Phone</value></data>
+  <data name="Section_Stream" xml:space="preserve"><value>Stream</value></data>
+  <data name="Section_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="Section_Language" xml:space="preserve"><value>Language</value></data>
+
+  <data name="Device_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Device_Unauthorized" xml:space="preserve"><value>{0} (accept USB debugging on the phone)</value></data>
+  <data name="Device_Offline" xml:space="preserve"><value>{0} (offline)</value></data>
+  <data name="Device_NoPermissions" xml:space="preserve"><value>{0} (no USB permission)</value></data>
+  <data name="Connect" xml:space="preserve"><value>Connect</value></data>
+  <data name="Disconnect" xml:space="preserve"><value>Disconnect</value></data>
+
+  <data name="Camera_Label" xml:space="preserve"><value>Camera</value></data>
+  <data name="Camera_Name" xml:space="preserve"><value>Camera {0} · {1}</value></data>
+  <data name="Facing_back" xml:space="preserve"><value>rear</value></data>
+  <data name="Facing_front" xml:space="preserve"><value>front</value></data>
+  <data name="Facing_external" xml:space="preserve"><value>external</value></data>
+  <data name="Facing_unknown" xml:space="preserve"><value>unknown</value></data>
+  <data name="Resolution_Label" xml:space="preserve"><value>Resolution</value></data>
+  <data name="Fps_Label" xml:space="preserve"><value>Frame rate</value></data>
+  <data name="Codec_Label" xml:space="preserve"><value>Format</value></data>
+  <data name="Codec_Mjpeg" xml:space="preserve"><value>MJPEG (best quality)</value></data>
+  <data name="Codec_H264" xml:space="preserve"><value>H.264 (lightweight)</value></data>
+  <data name="Quality_Label" xml:space="preserve"><value>JPEG quality: {0}</value></data>
+  <data name="Bitrate_Label" xml:space="preserve"><value>Bitrate: {0} Mbps</value></data>
+  <data name="Start" xml:space="preserve"><value>Start</value></data>
+  <data name="Stop" xml:space="preserve"><value>Stop</value></data>
+
+  <data name="Rotate" xml:space="preserve"><value>Rotate</value></data>
+  <data name="Mirror" xml:space="preserve"><value>Mirror</value></data>
+  <data name="Preview_Empty" xml:space="preserve"><value>No video yet. Connect the phone and press Start.</value></data>
+  <data name="Stats" xml:space="preserve"><value>{0:F1} fps received · {1:F1} fps shown · {2:F1} Mbps · decoding {3:F1} ms · {4} dropped</value></data>
+
+  <data name="Language_System" xml:space="preserve"><value>System default</value></data>
+
+  <data name="Status_AdbMissing" xml:space="preserve"><value>adb was not found. Install the Android platform-tools.</value></data>
+  <data name="Status_NoDevice" xml:space="preserve"><value>Connect the phone by USB with USB debugging enabled.</value></data>
+  <data name="Status_Unauthorized" xml:space="preserve"><value>Unlock the phone and accept the "Allow USB debugging?" prompt.</value></data>
+  <data name="Status_Ready" xml:space="preserve"><value>Phone found. Press Connect.</value></data>
+  <data name="Status_Connecting" xml:space="preserve"><value>Connecting to the phone…</value></data>
+  <data name="Status_Connected" xml:space="preserve"><value>Connected to {0} {1}.</value></data>
+  <data name="Status_Starting" xml:space="preserve"><value>Starting the camera…</value></data>
+  <data name="Status_Streaming" xml:space="preserve"><value>Streaming {0} × {1} at {2} fps ({3}).</value></data>
+  <data name="Status_Stopped" xml:space="preserve"><value>Stream stopped.</value></data>
+  <data name="Status_Disconnected" xml:space="preserve"><value>The phone disconnected.</value></data>
+
+  <data name="Error_busy" xml:space="preserve"><value>Another PC is already connected to the phone.</value></data>
+  <data name="Error_unsupported_version" xml:space="preserve"><value>The phone app and the PC app versions do not match. Update both.</value></data>
+  <data name="Error_auth_failed" xml:space="preserve"><value>The phone rejected the connection.</value></data>
+  <data name="Error_invalid_config" xml:space="preserve"><value>The phone cannot use these settings ({0}).</value></data>
+  <data name="Error_camera_error" xml:space="preserve"><value>The phone camera failed ({0}). Keep the phone unlocked and try again.</value></data>
+  <data name="Error_encoder_error" xml:space="preserve"><value>The phone video encoder failed ({0}).</value></data>
+  <data name="Error_internal" xml:space="preserve"><value>The phone app had an internal error ({0}).</value></data>
+  <data name="Error_app_not_installed" xml:space="preserve"><value>OpenACam is not installed on the phone.</value></data>
+  <data name="Error_server_not_responding" xml:space="preserve"><value>The phone app did not answer. Open OpenACam on the phone, keep it unlocked and try again.</value></data>
+  <data name="Error_connection_lost" xml:space="preserve"><value>The connection with the phone was lost.</value></data>
+  <data name="Error_generic" xml:space="preserve"><value>Something went wrong: {0}</value></data>
+</root>

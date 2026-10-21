@@ -1,0 +1,258 @@
+using System.Net.Sockets;
+using OpenAcam.Core.Protocol;
+
+namespace OpenAcam.Core.Connection;
+
+/// <summary>
+/// A protocol session with the phone over a TCP stream (an adb forward for USB). A background loop reads
+/// messages: replies complete pending requests, video and unsolicited errors are raised as events on that loop.
+/// </summary>
+public sealed class PhoneConnection : IAsyncDisposable
+{
+    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
+
+    private readonly TcpClient client;
+    private readonly NetworkStream stream;
+    private readonly MessageReader reader;
+    private readonly SemaphoreSlim writeLock = new(1, 1);
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly Lock pendingLock = new();
+    private TaskCompletionSource<Capabilities>? pendingCapabilities;
+    private TaskCompletionSource<StreamConfig>? pendingStart;
+    private Task? readLoop;
+    private Task? pingLoop;
+    private long lastReceivedTicks = Environment.TickCount64;
+    private int closed;
+
+    private PhoneConnection(TcpClient client)
+    {
+        this.client = client;
+        stream = client.GetStream();
+        reader = new MessageReader(stream);
+    }
+
+    public HelloAck Phone { get; private set; } = null!;
+
+    public event Action<VideoConfig>? VideoConfigReceived;
+
+    public event Action<EncodedVideoFrame>? FrameReceived;
+
+    /// <summary>Errors not tied to a request, such as the camera failing mid-stream.</summary>
+    public event Action<PhoneException>? ErrorReceived;
+
+    /// <summary>Raised once when the connection ends without <see cref="DisposeAsync"/> being called.</summary>
+    public event Action<Exception?>? Disconnected;
+
+    /// <exception cref="PhoneException">When the phone rejects the session (busy, unsupported version...).</exception>
+    /// <exception cref="IOException">When nothing answers, for example because the phone server is not running.</exception>
+    public static async Task<PhoneConnection> ConnectAsync(string host, int port, string clientName, CancellationToken cancellationToken)
+    {
+        var client = new TcpClient { NoDelay = true, ReceiveBufferSize = 1 << 20 };
+        try
+        {
+            await client.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
+            var connection = new PhoneConnection(client);
+            await connection.HandshakeAsync(clientName, cancellationToken).ConfigureAwait(false);
+            connection.readLoop = Task.Run(connection.ReadLoopAsync);
+            connection.pingLoop = Task.Run(connection.PingLoopAsync);
+            return connection;
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
+    }
+
+    public async Task<Capabilities> GetCapabilitiesAsync(CancellationToken cancellationToken)
+    {
+        var reply = NewPending(ref pendingCapabilities);
+        await SendAsync(Message.Empty(MessageType.GetCapabilities), cancellationToken).ConfigureAwait(false);
+        return await reply.Task.WaitAsync(RequestTimeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Starts or reconfigures the stream. Returns the configuration the phone actually uses.</summary>
+    public async Task<StreamConfig> StartStreamAsync(StreamConfig request, CancellationToken cancellationToken)
+    {
+        var reply = NewPending(ref pendingStart);
+        await SendAsync(Message.Json(MessageType.StartStream, request), cancellationToken).ConfigureAwait(false);
+        return await reply.Task.WaitAsync(RequestTimeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task StopStreamAsync(CancellationToken cancellationToken) =>
+        SendAsync(Message.Empty(MessageType.StopStream), cancellationToken);
+
+    public Task RequestKeyframeAsync(CancellationToken cancellationToken) =>
+        SendAsync(Message.Empty(MessageType.RequestKeyframe), cancellationToken);
+
+    public async ValueTask DisposeAsync()
+    {
+        Shutdown(reason: null, notify: false);
+        foreach (var loop in new[] { readLoop, pingLoop })
+        {
+            if (loop is null) continue;
+            try
+            {
+                await loop.ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // The loops end with the socket; their errors no longer matter.
+            }
+        }
+    }
+
+    private async Task HandshakeAsync(string clientName, CancellationToken cancellationToken)
+    {
+        await SendAsync(Message.Json(MessageType.Hello, new HelloRequest(ProtocolConstants.Version, clientName)), cancellationToken)
+            .ConfigureAwait(false);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(HandshakeTimeout);
+        while (true)
+        {
+            var message = await reader.ReadAsync(timeout.Token).ConfigureAwait(false);
+            switch (message.Type)
+            {
+                case MessageType.HelloAck:
+                    Phone = message.ReadJson<HelloAck>();
+                    return;
+                case MessageType.Error:
+                    throw ToException(message.ReadJson<ErrorMessage>());
+                case MessageType.Ping:
+                    await SendAsync(message with { Type = MessageType.Pong }, cancellationToken).ConfigureAwait(false);
+                    break;
+            }
+        }
+    }
+
+    private async Task ReadLoopAsync()
+    {
+        Exception? failure = null;
+        try
+        {
+            while (!lifetime.IsCancellationRequested)
+            {
+                var message = await reader.ReadAsync(lifetime.Token).ConfigureAwait(false);
+                Volatile.Write(ref lastReceivedTicks, Environment.TickCount64);
+                await DispatchAsync(message).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            failure = e;
+        }
+        Shutdown(failure ?? new IOException("The phone closed the connection"), notify: true);
+    }
+
+    private async Task DispatchAsync(Message message)
+    {
+        switch (message.Type)
+        {
+            case MessageType.VideoFrame:
+                FrameReceived?.Invoke(MessageCodec.ParseVideoFrame(message));
+                break;
+            case MessageType.VideoConfig:
+                VideoConfigReceived?.Invoke(message.ReadJson<VideoConfig>());
+                break;
+            case MessageType.Capabilities:
+                TakePending(ref pendingCapabilities)?.TrySetResult(message.ReadJson<Capabilities>());
+                break;
+            case MessageType.StreamStarted:
+                TakePending(ref pendingStart)?.TrySetResult(message.ReadJson<StreamConfig>());
+                break;
+            case MessageType.Error:
+                // An error answers the pending request if there is one; otherwise it concerns the running stream.
+                var error = ToException(message.ReadJson<ErrorMessage>());
+                if (TakePending(ref pendingStart) is { } start) start.TrySetException(error);
+                else if (TakePending(ref pendingCapabilities) is { } capabilities) capabilities.TrySetException(error);
+                else ErrorReceived?.Invoke(error);
+                break;
+            case MessageType.Ping:
+                await SendAsync(message with { Type = MessageType.Pong }, lifetime.Token).ConfigureAwait(false);
+                break;
+            // PONG only refreshes lastReceivedTicks; unknown types are ignored for forward compatibility.
+        }
+    }
+
+    private async Task PingLoopAsync()
+    {
+        using var timer = new PeriodicTimer(ProtocolConstants.PingInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(lifetime.Token).ConfigureAwait(false))
+            {
+                var silentFor = TimeSpan.FromMilliseconds(Environment.TickCount64 - Volatile.Read(ref lastReceivedTicks));
+                if (silentFor > ProtocolConstants.Timeout)
+                {
+                    Shutdown(new TimeoutException($"The phone sent nothing for {silentFor.TotalSeconds:F0} s"), notify: true);
+                    return;
+                }
+                await SendAsync(Message.Json(MessageType.Ping, new PingMessage(Environment.TickCount64)), lifetime.Token)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e)
+        {
+            Shutdown(e, notify: true);
+        }
+    }
+
+    private async Task SendAsync(Message message, CancellationToken cancellationToken)
+    {
+        var bytes = MessageCodec.Encode(message);
+        await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            writeLock.Release();
+        }
+    }
+
+    private void Shutdown(Exception? reason, bool notify)
+    {
+        if (Interlocked.Exchange(ref closed, 1) != 0) return;
+        lifetime.Cancel();
+        client.Dispose();
+        FailPending(reason ?? new ObjectDisposedException(nameof(PhoneConnection)));
+        if (notify) Disconnected?.Invoke(reason);
+    }
+
+    private TaskCompletionSource<T> NewPending<T>(ref TaskCompletionSource<T>? slot)
+    {
+        var source = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (pendingLock)
+        {
+            slot?.TrySetCanceled();
+            slot = source;
+        }
+        return source;
+    }
+
+    private TaskCompletionSource<T>? TakePending<T>(ref TaskCompletionSource<T>? slot)
+    {
+        lock (pendingLock)
+        {
+            var source = slot;
+            slot = null;
+            return source;
+        }
+    }
+
+    private void FailPending(Exception reason)
+    {
+        TakePending(ref pendingCapabilities)?.TrySetException(reason);
+        TakePending(ref pendingStart)?.TrySetException(reason);
+    }
+
+    private static PhoneException ToException(ErrorMessage error) => new(error.Code, error.Message);
+}

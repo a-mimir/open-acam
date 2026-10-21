@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OpenAcam.App/OpenAcam.App.csproj" />
+    <Project Path="src/OpenAcam.Cli/OpenAcam.Cli.csproj" />
+    <Project Path="src/OpenAcam.Core/OpenAcam.Core.csproj" />
+    <Project Path="src/OpenAcam.Media.Windows/OpenAcam.Media.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OpenAcam.Core.Tests/OpenAcam.Core.Tests.csproj" />
+  </Folder>
+</Solution>

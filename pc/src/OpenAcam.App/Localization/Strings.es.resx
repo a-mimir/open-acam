@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish UI strings. Keys must match Strings.resx. -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <data name="Section_Phone" xml:space="preserve"><value>Teléfono</value></data>
+  <data name="Section_Stream" xml:space="preserve"><value>Transmisión</value></data>
+  <data name="Section_Preview" xml:space="preserve"><value>Vista previa</value></data>
+  <data name="Section_Language" xml:space="preserve"><value>Idioma</value></data>
+
+  <data name="Device_Refresh" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="Device_Unauthorized" xml:space="preserve"><value>{0} (acepta la depuración USB en el teléfono)</value></data>
+  <data name="Device_Offline" xml:space="preserve"><value>{0} (desconectado)</value></data>
+  <data name="Device_NoPermissions" xml:space="preserve"><value>{0} (sin permiso USB)</value></data>
+  <data name="Connect" xml:space="preserve"><value>Conectar</value></data>
+  <data name="Disconnect" xml:space="preserve"><value>Desconectar</value></data>
+
+  <data name="Camera_Label" xml:space="preserve"><value>Cámara</value></data>
+  <data name="Camera_Name" xml:space="preserve"><value>Cámara {0} · {1}</value></data>
+  <data name="Facing_back" xml:space="preserve"><value>trasera</value></data>
+  <data name="Facing_front" xml:space="preserve"><value>frontal</value></data>
+  <data name="Facing_external" xml:space="preserve"><value>externa</value></data>
+  <data name="Facing_unknown" xml:space="preserve"><value>desconocida</value></data>
+  <data name="Resolution_Label" xml:space="preserve"><value>Resolución</value></data>
+  <data name="Fps_Label" xml:space="preserve"><value>Cuadros por segundo</value></data>
+  <data name="Codec_Label" xml:space="preserve"><value>Formato</value></data>
+  <data name="Codec_Mjpeg" xml:space="preserve"><value>MJPEG (máxima calidad)</value></data>
+  <data name="Codec_H264" xml:space="preserve"><value>H.264 (liviano)</value></data>
+  <data name="Quality_Label" xml:space="preserve"><value>Calidad JPEG: {0}</value></data>
+  <data name="Bitrate_Label" xml:space="preserve"><value>Tasa de bits: {0} Mbps</value></data>
+  <data name="Start" xml:space="preserve"><value>Iniciar</value></data>
+  <data name="Stop" xml:space="preserve"><value>Detener</value></data>
+
+  <data name="Rotate" xml:space="preserve"><value>Rotar</value></data>
+  <data name="Mirror" xml:space="preserve"><value>Espejo</value></data>
+  <data name="Preview_Empty" xml:space="preserve"><value>Aún no hay video. Conecta el teléfono y presiona Iniciar.</value></data>
+  <data name="Stats" xml:space="preserve"><value>{0:F1} fps recibidos · {1:F1} fps mostrados · {2:F1} Mbps · decodificación {3:F1} ms · {4} descartados</value></data>
+
+  <data name="Language_System" xml:space="preserve"><value>Predeterminado del sistema</value></data>
+
+  <data name="Status_AdbMissing" xml:space="preserve"><value>No se encontró adb. Instala las platform-tools de Android.</value></data>
+  <data name="Status_NoDevice" xml:space="preserve"><value>Conecta el teléfono por USB con la depuración USB activada.</value></data>
+  <data name="Status_Unauthorized" xml:space="preserve"><value>Desbloquea el teléfono y acepta el aviso "¿Permitir depuración USB?".</value></data>
+  <data name="Status_Ready" xml:space="preserve"><value>Teléfono detectado. Presiona Conectar.</value></data>
+  <data name="Status_Connecting" xml:space="preserve"><value>Conectando con el teléfono…</value></data>
+  <data name="Status_Connected" xml:space="preserve"><value>Conectado a {0} {1}.</value></data>
+  <data name="Status_Starting" xml:space="preserve"><value>Iniciando la cámara…</value></data>
+  <data name="Status_Streaming" xml:space="preserve"><value>Transmitiendo {0} × {1} a {2} fps ({3}).</value></data>
+  <data name="Status_Stopped" xml:space="preserve"><value>Transmisión detenida.</value></data>
+  <data name="Status_Disconnected" xml:space="preserve"><value>El teléfono se desconectó.</value></data>
+
+  <data name="Error_busy" xml:space="preserve"><value>Otro PC ya está conectado al teléfono.</value></data>
+  <data name="Error_unsupported_version" xml:space="preserve"><value>Las versiones de la app del teléfono y del PC no coinciden. Actualiza ambas.</value></data>
+  <data name="Error_auth_failed" xml:space="preserve"><value>El teléfono rechazó la conexión.</value></data>
+  <data name="Error_invalid_config" xml:space="preserve"><value>El teléfono no puede usar esta configuración ({0}).</value></data>
+  <data name="Error_camera_error" xml:space="preserve"><value>Falló la cámara del teléfono ({0}). Mantén el teléfono desbloqueado e inténtalo de nuevo.</value></data>
+  <data name="Error_encoder_error" xml:space="preserve"><value>Falló el codificador de video del teléfono ({0}).</value></data>
+  <data name="Error_internal" xml:space="preserve"><value>La app del teléfono tuvo un error interno ({0}).</value></data>
+  <data name="Error_app_not_installed" xml:space="preserve"><value>OpenACam no está instalada en el teléfono.</value></data>
+  <data name="Error_server_not_responding" xml:space="preserve"><value>La app del teléfono no respondió. Abre OpenACam en el teléfono, mantenlo desbloqueado e inténtalo de nuevo.</value></data>
+  <data name="Error_connection_lost" xml:space="preserve"><value>Se perdió la conexión con el teléfono.</value></data>
+  <data name="Error_generic" xml:space="preserve"><value>Ocurrió un error: {0}</value></data>
+</root>

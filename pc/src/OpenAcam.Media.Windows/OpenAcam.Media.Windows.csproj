@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Windows decoders on top of Media Foundation (H.264) and WIC (MJPEG). -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DirectNAot" />
+    <PackageReference Include="DirectNAot.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenAcam.Core\OpenAcam.Core.csproj" />
+  </ItemGroup>
+
+</Project>

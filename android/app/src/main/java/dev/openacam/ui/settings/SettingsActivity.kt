@@ -34,7 +34,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         findPreference<ListPreference>(KEY_LANGUAGE)?.apply {
             value = AppLanguage.current().value
             setOnPreferenceChangeListener { _, newValue ->
-                AppLanguage.fromValue(newValue as String).apply()
+                AppLanguage.fromValue(newValue as String).apply(requireContext())
                 true
             }
         }

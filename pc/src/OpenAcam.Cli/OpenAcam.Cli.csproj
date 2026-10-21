@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Command-line tool to test the phone link without the UI: list devices, stream, measure, save a snapshot. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>openacam-cli</AssemblyName>
+    <RootNamespace>OpenAcam.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenAcam.Core\OpenAcam.Core.csproj" />
+    <ProjectReference Include="..\OpenAcam.Media.Windows\OpenAcam.Media.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

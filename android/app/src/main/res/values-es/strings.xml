@@ -7,10 +7,23 @@
 
     <!-- Main screen -->
     <string name="main_tagline">Usa tu celular como webcam para tu PC.</string>
-    <string name="main_status_phase0">La transmisión llega en la próxima versión. Por ahora puedes revisar qué soporta tu cámara.</string>
+    <string name="main_status_stopped">El servidor está apagado. Enciéndelo para que el PC pueda conectarse.</string>
+    <string name="main_status_listening">Esperando al PC. Conecta el celular por USB y presiona Conectar en OpenACam en el PC.</string>
+    <string name="main_status_connected">Conectado a %1$s.</string>
+    <string name="main_status_streaming">Transmitiendo a %1$s: %2$s</string>
+    <string name="main_camera_permission_needed">OpenACam necesita el permiso de cámara para transmitir.</string>
+    <string name="action_start_server">Iniciar servidor</string>
+    <string name="action_stop_server">Detener servidor</string>
     <string name="action_diagnostics">Diagnóstico de cámara</string>
     <string name="action_settings">Configuración</string>
     <string name="main_version">Versión %1$s</string>
+
+    <!-- Streaming notification -->
+    <string name="notification_channel_streaming">Transmisión</string>
+    <string name="notification_listening">Esperando al PC</string>
+    <string name="notification_connected">Conectado a %1$s</string>
+    <string name="notification_streaming">Transmitiendo %1$s</string>
+    <string name="notification_action_stop">Detener</string>
 
     <!-- Settings -->
     <string name="settings_title">Configuración</string>
