@@ -105,6 +105,10 @@
           <ToggleButton Content="{l:Tr Mirror}" IsChecked="{Binding Mirror}" />
         </StackPanel>
 
+        <!-- Virtual camera -->
+        <TextBlock Classes="section" Text="{l:Tr Section_VirtualCamera}" />
+        <TextBlock Text="{Binding VirtualCameraText}" TextWrapping="Wrap" />
+
         <!-- Language -->
         <TextBlock Classes="section" Text="{l:Tr Section_Language}" />
         <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">

@@ -16,6 +16,14 @@
   <data name="Section_Stream" xml:space="preserve"><value>Stream</value></data>
   <data name="Section_Preview" xml:space="preserve"><value>Preview</value></data>
   <data name="Section_Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Section_VirtualCamera" xml:space="preserve"><value>Virtual camera</value></data>
+
+  <data name="VirtualCamera_Starting" xml:space="preserve"><value>Starting…</value></data>
+  <data name="VirtualCamera_Ready" xml:space="preserve"><value>Select "OpenACam" in OBS, your browser or your video-call app.</value></data>
+  <data name="VirtualCamera_InUse" xml:space="preserve"><value>In use by {0} app(s).</value></data>
+  <data name="VirtualCamera_NotInstalled" xml:space="preserve"><value>Not installed. Run pc\scripts\install-virtual-camera.ps1 (it asks for administrator rights).</value></data>
+  <data name="VirtualCamera_AccessDenied" xml:space="preserve"><value>Windows cannot load the virtual camera. Reinstall it with install-virtual-camera.ps1.</value></data>
+  <data name="VirtualCamera_Failed" xml:space="preserve"><value>The virtual camera could not start ({0}).</value></data>
 
   <data name="Device_Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Device_Unauthorized" xml:space="preserve"><value>{0} (accept USB debugging on the phone)</value></data>

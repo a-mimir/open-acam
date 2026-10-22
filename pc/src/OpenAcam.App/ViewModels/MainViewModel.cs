@@ -23,6 +23,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     private readonly DispatcherTimer devicePoll = new() { Interval = DevicePollInterval };
     private readonly DispatcherTimer statsTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer restartTimer = new() { Interval = RestartDelay };
+    private readonly VirtualCameraService virtualCamera = new();
     private AppSettings settings;
     private PhoneController? controller;
     private Func<string> status;
@@ -53,6 +54,11 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         StatusText = status();
         StatsText = "";
         localizer.LanguageChanged += OnLanguageChanged;
+
+        virtualCamera.Rotation = Rotation;
+        virtualCamera.Mirror = Mirror;
+        virtualCamera.StateChanged += () => Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(VirtualCameraText)));
+        _ = virtualCamera.StartAsync();
 
         devicePoll.Tick += async (_, _) => await PollDevicesAsync();
         statsTimer.Tick += (_, _) => UpdateStats();
@@ -150,6 +156,16 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
     public bool CanEditDevice => !IsConnected && !IsBusy;
 
+    public string VirtualCameraText => virtualCamera.State switch
+    {
+        VirtualCameraState.Starting => localizer["VirtualCamera_Starting"],
+        VirtualCameraState.Ready when virtualCamera.Consumers > 0 => localizer.Format("VirtualCamera_InUse", virtualCamera.Consumers),
+        VirtualCameraState.Ready => localizer["VirtualCamera_Ready"],
+        VirtualCameraState.NotInstalled => localizer["VirtualCamera_NotInstalled"],
+        VirtualCameraState.AccessDenied => localizer["VirtualCamera_AccessDenied"],
+        _ => localizer.Format("VirtualCamera_Failed", virtualCamera.Error),
+    };
+
     public async ValueTask DisposeAsync()
     {
         devicePoll.Stop();
@@ -157,6 +173,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         restartTimer.Stop();
         localizer.LanguageChanged -= OnLanguageChanged;
         await DisconnectAsync();
+        await Task.Run(virtualCamera.Dispose);
     }
 
     [RelayCommand]
@@ -226,9 +243,17 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         if (!updatingSelections && !IsMjpeg) OnStreamSettingChanged();
     }
 
-    partial void OnRotationChanged(int value) => SaveSettings();
+    partial void OnRotationChanged(int value)
+    {
+        virtualCamera.Rotation = value;
+        SaveSettings();
+    }
 
-    partial void OnMirrorChanged(bool value) => SaveSettings();
+    partial void OnMirrorChanged(bool value)
+    {
+        virtualCamera.Mirror = value;
+        SaveSettings();
+    }
 
     partial void OnSelectedLanguageChanged(LanguageItem value)
     {
@@ -296,6 +321,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
             controller = connected;
             connected.FrameDecoded += frame =>
             {
+                virtualCamera.Publish(frame);
                 if (FrameReady is { } handler) handler(frame);
                 else frame.Dispose();
             };
@@ -550,6 +576,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         OnPropertyChanged(nameof(StreamText));
         OnPropertyChanged(nameof(QualityText));
         OnPropertyChanged(nameof(BitrateText));
+        OnPropertyChanged(nameof(VirtualCameraText));
         StatusText = status();
         UpdateStats();
     }

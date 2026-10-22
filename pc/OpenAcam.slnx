@@ -4,6 +4,7 @@
     <Project Path="src/OpenAcam.Cli/OpenAcam.Cli.csproj" />
     <Project Path="src/OpenAcam.Core/OpenAcam.Core.csproj" />
     <Project Path="src/OpenAcam.Media.Windows/OpenAcam.Media.Windows.csproj" />
+    <Project Path="src/OpenAcam.VirtualCamera/OpenAcam.VirtualCamera.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OpenAcam.Core.Tests/OpenAcam.Core.Tests.csproj" />

@@ -14,4 +14,8 @@
     <ProjectReference Include="..\OpenAcam.Core\OpenAcam.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\VirtualCameraChannel.cs" Link="Shared\VirtualCameraChannel.cs" />
+  </ItemGroup>
+
 </Project>

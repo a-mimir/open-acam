@@ -24,6 +24,7 @@ android/captures/
 # .NET
 pc/**/bin/
 pc/**/obj/
+pc/artifacts/
 pc/.vs/
 *.user
 *.suo

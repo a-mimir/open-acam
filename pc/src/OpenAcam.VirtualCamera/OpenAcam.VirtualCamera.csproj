@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Media Foundation media source behind the Windows 11 virtual camera. Windows loads it in-process in the
+    Frame Server service (and a few other processes), so it must be published with NativeAOT:
+      dotnet publish -c Release -r win-x64
+    Adapted from VCamNetSample by Simon Mourier (MIT), see THIRD-PARTY-NOTICES.md.
+  -->
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DirectNAot" />
+    <PackageReference Include="DirectNAot.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\VirtualCameraChannel.cs" Link="Shared\VirtualCameraChannel.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="DirectN" />
+    <Using Include="DirectN.Extensions" />
+    <Using Include="DirectN.Extensions.Com" />
+    <Using Include="DirectN.Extensions.Utilities" />
+    <Using Include="System.Runtime.InteropServices" />
+    <Using Include="System.Runtime.InteropServices.Marshalling" />
+    <Using Include="OpenAcam.Shared" />
+    <Using Alias="MF_EVENT_TYPE" Include="DirectN.__MIDL___MIDL_itf_mfobjects_0000_0013_0001" />
+  </ItemGroup>
+
+</Project>

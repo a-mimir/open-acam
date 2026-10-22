@@ -156,9 +156,9 @@ public sealed class MediaFoundationH264Decoder : IVideoDecoder
             }
             else
             {
+                // FromPointer takes ownership of the reference the decoder handed over.
                 using var fromDecoder = ComObject.FromPointer<IMFSample>(buffers[0].pSample)
                     ?? throw new InvalidOperationException("The decoder returned no sample");
-                Marshal.Release(buffers[0].pSample);
                 frame = CopyFrame(fromDecoder.Object);
             }
             newest?.Dispose();

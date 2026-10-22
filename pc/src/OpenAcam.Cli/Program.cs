@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Versioning;
 using OpenAcam.Cli;
@@ -6,6 +7,7 @@ using OpenAcam.Core.Connection;
 using OpenAcam.Core.Protocol;
 using OpenAcam.Core.Video;
 using OpenAcam.Media.Windows;
+using OpenAcam.Media.Windows.VirtualCamera;
 
 [assembly: SupportedOSPlatform("windows10.0.22000")]
 
@@ -14,7 +16,10 @@ const string Usage = """
     Usage:
       openacam-cli devices
       openacam-cli stream [--serial SERIAL] [--camera ID] [--codec mjpeg|h264] [--size WxH] [--fps N]
-                          [--seconds N] [--bitrate MBPS] [--quality 1-100] [--snapshot FILE.bmp]
+                          [--seconds N] [--bitrate MBPS] [--quality 1-100] [--snapshot FILE.bmp] [--vcam]
+          --vcam also registers the "OpenACam" virtual camera and feeds it while streaming.
+      openacam-cli vcam-snapshot [--size WxH] [--fps N] [--seconds N] [--snapshot FILE.bmp]
+          Reads the "OpenACam" virtual camera like a camera app does and reports its frame rate.
     """;
 
 if (args.Length == 0 || args[0] is "-h" or "--help")
@@ -23,13 +28,6 @@ if (args.Length == 0 || args[0] is "-h" or "--help")
     return 0;
 }
 
-var adbPath = AdbLocator.Find();
-if (adbPath is null)
-{
-    Console.Error.WriteLine("adb was not found. Install the Android platform-tools or set OPENACAM_ADB.");
-    return 1;
-}
-var adb = new AdbClient(adbPath);
 using var cancel = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
@@ -39,6 +37,11 @@ Console.CancelKeyPress += (_, e) =>
 
 try
 {
+    if (args[0] == "vcam-snapshot") return ReadVirtualCamera(Options.Parse(args.AsSpan(1)));
+
+    var adbPath = AdbLocator.Find();
+    if (adbPath is null) return Fail("adb was not found. Install the Android platform-tools or set OPENACAM_ADB.");
+    var adb = new AdbClient(adbPath);
     return args[0] switch
     {
         "devices" => await ListDevicesAsync(adb, cancel.Token),
@@ -50,9 +53,61 @@ catch (PhoneException e)
 {
     return Fail($"{e.Code}: {e.Message}");
 }
+catch (VirtualCameraException e)
+{
+    return Fail($"Virtual camera {e.Error}: {e.Message}");
+}
 catch (OperationCanceledException)
 {
     return 130;
+}
+
+static int ReadVirtualCamera(Options options)
+{
+    using var reader = VirtualCameraReader.Open(options.Width, options.Height, options.Fps);
+    if (reader is null)
+    {
+        var names = string.Join(", ", VirtualCameraReader.ListCameraNames());
+        return Fail($"No camera named \"OpenACam\" (found: {names}). Is the OpenACam app (or 'stream --vcam') running?");
+    }
+    Console.WriteLine($"Reading OpenACam at {reader.Width}x{reader.Height} @ {options.Fps} fps");
+
+    Nv12Frame? last = null;
+    int frames = 0;
+    var started = Stopwatch.StartNew();
+    var window = Stopwatch.StartNew();
+    int windowFrames = 0;
+    uint lastEmptyFlags = uint.MaxValue;
+    while (started.Elapsed < TimeSpan.FromSeconds(options.Seconds))
+    {
+        var frame = reader.ReadFrame();
+        if (frame is null)
+        {
+            if (reader.LastFlags != lastEmptyFlags) Console.WriteLine($"  read without a sample, flags 0x{reader.LastFlags:X}");
+            lastEmptyFlags = reader.LastFlags;
+            if ((reader.LastFlags & 0x3) != 0) break; // error or end of stream
+            continue;
+        }
+        if (frames == 0) Console.WriteLine($"  first frame after {started.ElapsedMilliseconds} ms, {reader.LastSampleLength} bytes");
+        last?.Dispose();
+        last = frame;
+        frames++;
+        windowFrames++;
+        if (window.Elapsed >= TimeSpan.FromSeconds(1))
+        {
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {windowFrames / window.Elapsed.TotalSeconds,5:F1} fps"));
+            window.Restart();
+            windowFrames = 0;
+        }
+    }
+    Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Read {frames} frames in {started.Elapsed.TotalSeconds:F1} s"));
+    if (options.SnapshotPath is { } path && last is not null)
+    {
+        BmpWriter.Write(path, last);
+        Console.WriteLine($"Saved snapshot to {Path.GetFullPath(path)}");
+    }
+    last?.Dispose();
+    return frames > 0 ? 0 : 1;
 }
 
 static async Task<int> ListDevicesAsync(AdbClient adb, CancellationToken cancellationToken)
@@ -83,6 +138,11 @@ static async Task<int> StreamAsync(AdbClient adb, Options options, CancellationT
         Console.WriteLine($"  camera {camera.Id} ({camera.Facing}): {modes}");
     }
 
+    using var feed = options.VirtualCamera ? new VirtualCameraFeed() : null;
+    using var virtualCamera = options.VirtualCamera ? VirtualCameraHost.Register() : null;
+    if (virtualCamera is not null) Console.WriteLine("Virtual camera \"OpenACam\" registered");
+    if (feed is not null) feed.ConsumersChanged += () => Console.WriteLine($"  virtual camera consumers: {feed.ActiveConsumers}");
+
     using var receiver = new VideoReceiver(
         WindowsDecoders.Create,
         () => _ = connection.RequestKeyframeAsync(CancellationToken.None));
@@ -90,6 +150,7 @@ static async Task<int> StreamAsync(AdbClient adb, Options options, CancellationT
     var frameLock = new Lock();
     receiver.FrameDecoded += frame =>
     {
+        feed?.Publish(frame);
         lock (frameLock)
         {
             lastFrame?.Dispose();
