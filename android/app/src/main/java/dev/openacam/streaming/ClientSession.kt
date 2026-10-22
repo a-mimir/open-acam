@@ -1,7 +1,6 @@
 package dev.openacam.streaming
 
 import android.content.Context
-import android.net.LocalSocket
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
@@ -39,15 +38,16 @@ import org.json.JSONObject
  * a writer thread drains [outbox]. See docs/protocol.md for the message flow.
  */
 class ClientSession(
-    context: Context,
-    private val socket: LocalSocket,
+    private val context: Context,
+    private val connection: ClientConnection,
     private val catalog: CameraCatalog,
+    private val pairing: PairingManager,
     private val scope: CoroutineScope,
     private val onStatus: (StreamingStatus) -> Unit,
     private val onClosed: (ClientSession) -> Unit,
 ) {
-    private val input = DataInputStream(BufferedInputStream(socket.inputStream, INPUT_BUFFER_SIZE))
-    private val output = DataOutputStream(BufferedOutputStream(socket.outputStream, OUTPUT_BUFFER_SIZE))
+    private val input = DataInputStream(BufferedInputStream(connection.input, INPUT_BUFFER_SIZE))
+    private val output = DataOutputStream(BufferedOutputStream(connection.output, OUTPUT_BUFFER_SIZE))
     private val outbox = Outbox(MAX_QUEUED_FRAMES)
     private val inbox = Channel<Message>(Channel.UNLIMITED)
     private val pipeline = StreamPipeline(context, catalog, outbox::sendVideo, ::onPipelineFailure)
@@ -56,6 +56,11 @@ class ClientSession(
 
     @Volatile private var lastReceivedMs = SystemClock.elapsedRealtime()
     @Volatile private var clientName: String? = null
+
+    val transport: Transport get() = connection.transport
+
+    /** True once [close] has started; the camera may still be shutting down. */
+    val isClosing: Boolean get() = closed.get()
 
     fun start() {
         outbox.onKeyframeNeeded = pipeline::requestKeyframe
@@ -67,16 +72,11 @@ class ClientSession(
         scope.launch { keepAlive() }
     }
 
-    /** True once [close] has started; the camera may still be shutting down. */
-    val isClosing: Boolean get() = closed.get()
-
     fun close() {
         if (!closed.compareAndSet(false, true)) return
         outbox.close()
         inbox.close()
-        runCatching { socket.shutdownInput() }
-        runCatching { socket.shutdownOutput() }
-        runCatching { socket.close() }
+        connection.close()
         scope.launch(NonCancellable) {
             pipeline.stop()
             pipeline.release()
@@ -158,7 +158,7 @@ class ClientSession(
             MessageType.STOP_STREAM -> {
                 outbox.disableVideo()
                 pipeline.stop()
-                onStatus(StreamingStatus.Connected(name))
+                onStatus(StreamingStatus.Connected(name, transport))
             }
             MessageType.REQUEST_KEYFRAME -> pipeline.requestKeyframe()
             MessageType.PING -> outbox.sendControl(Message(MessageType.PONG, 0, message.payload))
@@ -176,6 +176,20 @@ class ClientSession(
             )
             return
         }
+        var pairingToken: String? = null
+        if (connection.requiresPairing) {
+            when (val result = pairing.authenticate(hello.pin, hello.token)) {
+                PairingResult.PinRequired -> {
+                    fail(ErrorCode.PIN_REQUIRED, "Enter the PIN shown on the phone")
+                    return
+                }
+                PairingResult.InvalidPin -> {
+                    fail(ErrorCode.INVALID_PIN, "Wrong PIN")
+                    return
+                }
+                is PairingResult.Accepted -> pairingToken = result.newToken
+            }
+        }
         clientName = hello.clientName
         val ack = JSONObject()
             .put("protocolVersion", Protocol.VERSION)
@@ -183,8 +197,11 @@ class ClientSession(
             .put("manufacturer", Build.MANUFACTURER)
             .put("model", Build.MODEL)
             .put("androidSdk", Build.VERSION.SDK_INT)
+            .put("phoneId", PhoneIdentity.id(context))
+        if (pairingToken != null) ack.put("pairingToken", pairingToken)
         outbox.sendControl(Message.json(MessageType.HELLO_ACK, ack))
-        onStatus(StreamingStatus.Connected(hello.clientName))
+        Log.i(TAG, "${hello.clientName} connected over $transport${if (pairingToken != null) " (newly paired)" else ""}")
+        onStatus(StreamingStatus.Connected(hello.clientName, transport))
     }
 
     private suspend fun startStream(message: Message, name: String) {
@@ -201,7 +218,7 @@ class ClientSession(
             pipeline.start(plan)
         } catch (e: PipelineException) {
             sendError(e.code, e.message.orEmpty())
-            onStatus(StreamingStatus.Connected(name))
+            onStatus(StreamingStatus.Connected(name, transport))
             return
         }
         outbox.sendControl(Message.json(MessageType.STREAM_STARTED, config.toJson()))
@@ -215,7 +232,7 @@ class ClientSession(
         outbox.enableVideo(interFrameCodec = config.codec == VideoCodec.H264)
         pipeline.requestKeyframe()
         Log.i(TAG, "Streaming ${config.toJson()} (${plan.sessionKind}, range ${plan.fpsRange}, cap ${plan.encoderFpsCap})")
-        onStatus(StreamingStatus.Streaming(name, config))
+        onStatus(StreamingStatus.Streaming(name, config, transport))
     }
 
     private fun onPipelineFailure(code: String, message: String) {
@@ -224,7 +241,7 @@ class ClientSession(
         scope.launch {
             outbox.disableVideo()
             pipeline.stop()
-            clientName?.let { onStatus(StreamingStatus.Connected(it)) }
+            clientName?.let { onStatus(StreamingStatus.Connected(it, transport)) }
         }
     }
 

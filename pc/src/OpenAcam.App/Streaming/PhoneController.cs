@@ -1,4 +1,3 @@
-using OpenAcam.Core.Adb;
 using OpenAcam.Core.Connection;
 using OpenAcam.Core.Protocol;
 using OpenAcam.Core.Video;
@@ -7,15 +6,15 @@ using OpenAcam.Media.Windows;
 namespace OpenAcam.App.Streaming;
 
 /// <summary>
-/// One connected phone: the USB link, the stream and its decoding. Events are raised on background
+/// One connected phone: its link (USB or WiFi), the stream and its decoding. Events are raised on background
 /// threads; the view model marshals them to the UI thread.
 /// </summary>
 public sealed class PhoneController : IAsyncDisposable
 {
-    private readonly UsbPhoneLink link;
+    private readonly IPhoneLink link;
     private readonly VideoReceiver receiver;
 
-    private PhoneController(UsbPhoneLink link, Capabilities capabilities)
+    private PhoneController(IPhoneLink link, Capabilities capabilities)
     {
         this.link = link;
         Capabilities = capabilities;
@@ -34,6 +33,8 @@ public sealed class PhoneController : IAsyncDisposable
 
     public HelloAck Phone => link.Connection.Phone;
 
+    public PhoneTransport Transport => link.Transport;
+
     public Capabilities Capabilities { get; }
 
     public StreamStatistics Statistics => receiver.Statistics;
@@ -46,10 +47,9 @@ public sealed class PhoneController : IAsyncDisposable
 
     public event Action<Exception?>? Disconnected;
 
-    /// <exception cref="PhoneException">With a code from <see cref="ErrorCodes"/>.</exception>
-    public static async Task<PhoneController> ConnectAsync(AdbClient adb, string serial, CancellationToken cancellationToken)
+    /// <summary>Reads the phone's cameras over a fresh link; the controller owns the link, also when this fails.</summary>
+    public static async Task<PhoneController> CreateAsync(IPhoneLink link, CancellationToken cancellationToken)
     {
-        var link = await UsbPhoneLink.ConnectAsync(adb, serial, Environment.MachineName, cancellationToken);
         try
         {
             var capabilities = await link.Connection.GetCapabilitiesAsync(cancellationToken);

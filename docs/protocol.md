@@ -10,8 +10,8 @@ The phone is the server, the PC is the client. Both transports carry the same by
 
 - **USB**: the phone listens on the abstract Unix socket **`openacam`**. The PC runs `adb forward tcp:0 localabstract:openacam` (adb prints the allocated local port) and connects to `127.0.0.1:<localPort>`.
   - The phone only accepts peers whose uid is `shell` (2000, adbd) or `root` (0). Other apps on the phone cannot connect, so USB needs no PIN.
-- **WiFi** (phase 3): TCP port **47800**, discovered through mDNS service type `_openacam._tcp`, protected by PIN pairing.
-- One client at a time. A second connection gets `ERROR` with code `busy` and is closed.
+- **WiFi**: TLS over TCP port **47800** (only while "Allow WiFi connections" is on in the phone settings). See [WiFi pairing](#wifi-pairing).
+- One client at a time, USB or WiFi. A second connection gets `ERROR` with code `busy` and is closed.
 - The PC can open the phone app and start the server with `adb shell am start -n dev.openacam/.ui.MainActivity --ez dev.openacam.extra.START_SERVER true`.
 
 ## Framing
@@ -36,8 +36,8 @@ All integers are big-endian. Every message has an 8-byte header followed by the 
 
 | Type | Name | Direction | Payload |
 |---|---|---|---|
-| `0x01` | `HELLO` | PC → phone | `{"protocolVersion":1,"clientName":"OpenACam PC 0.1.0","pin":"123456"}` (`pin` only over WiFi) |
-| `0x02` | `HELLO_ACK` | phone → PC | `{"protocolVersion":1,"appVersion":"0.1.0","manufacturer":"HUAWEI","model":"JKM-LX3","androidSdk":29}` |
+| `0x01` | `HELLO` | PC → phone | `{"protocolVersion":1,"clientName":"DESKTOP-1","pin":"123456","token":"..."}` (`pin`/`token` only over WiFi) |
+| `0x02` | `HELLO_ACK` | phone → PC | `{"protocolVersion":1,"appVersion":"0.1.0","manufacturer":"HUAWEI","model":"JKM-LX3","androidSdk":29,"phoneId":"...","pairingToken":"..."}` |
 | `0x03` | `ERROR` | both | `{"code":"busy","message":"..."}` |
 | `0x04` | `GET_CAPABILITIES` | PC → phone | `{}` |
 | `0x05` | `CAPABILITIES` | phone → PC | see below |
@@ -48,7 +48,9 @@ All integers are big-endian. Every message has an 8-byte header followed by the 
 | `0x0A` | `PING` | both | `{"t":<sender monotonic ms>}` |
 | `0x0B` | `PONG` | both | echoes the `PING` payload |
 
-`ERROR.code` values: `busy`, `unsupported_version`, `auth_failed`, `invalid_config`, `camera_error`, `encoder_error`, `internal`. `message` is English, for logs only; the PC maps `code` to a localized text.
+`ERROR.code` values: `busy`, `unsupported_version`, `auth_failed`, `pin_required`, `invalid_pin`, `invalid_config`, `camera_error`, `encoder_error`, `internal`. `message` is English, for logs only; the PC maps `code` to a localized text.
+
+`HELLO_ACK.phoneId` is a random id generated once per phone installation. `pairingToken` is only present right after a successful PIN pairing.
 
 `CAPABILITIES`:
 
@@ -122,6 +124,17 @@ Frame data:
 3. The PC sends `GET_CAPABILITIES` and receives `CAPABILITIES`.
 4. The PC sends `START_STREAM`. The phone answers `STREAM_STARTED`, then `VIDEO_CONFIG`, then `VIDEO_FRAME` messages. For H.264 the first frame is `CODEC_CONFIG`, followed by a keyframe.
 5. Both sides send `PING` every 2 s. A peer that receives nothing for 10 s closes the connection.
+
+## WiFi pairing
+
+Anyone on the network can reach the WiFi port, so WiFi sessions are encrypted and authenticated:
+
+1. **Discovery**: the phone advertises the mDNS/DNS-SD service `_openacam._tcp.local` with TXT records `id` (phone id), `model` and `proto` (protocol version). The PC sends one-shot queries (RFC 6762 section 5.1) from an ephemeral port, to the multicast group and also by unicast to the addresses of phones it paired with before: some phones (EMUI) drop multicast while the screen is off, even under a multicast lock, but still answer unicast. An IP address can also be typed in.
+2. **TLS**: the phone presents a self-signed certificate whose key lives in the Android keystore. On the first connection the PC accepts any certificate; afterwards it only accepts the SHA-256 fingerprint it stored when pairing.
+3. **First pairing**: the phone shows a 6-digit PIN. `HELLO` without a valid `token` and without `pin` gets `ERROR pin_required`; the PC asks the user for the PIN and reconnects with `pin`. A wrong PIN gets `invalid_pin`; after 3 wrong PINs the phone shows a new one. On success `HELLO_ACK` carries a `pairingToken` and the phone shows a new PIN for the next pairing.
+4. **Later connections**: `HELLO` carries the `token`. The phone stores only a hash of each token; "Forget paired PCs" on the phone revokes them all.
+
+USB connections skip all of this: they only reach the phone through adb.
 
 ## Latency rules
 

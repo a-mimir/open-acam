@@ -29,6 +29,12 @@
   <data name="Device_Unauthorized" xml:space="preserve"><value>{0} (accept USB debugging on the phone)</value></data>
   <data name="Device_Offline" xml:space="preserve"><value>{0} (offline)</value></data>
   <data name="Device_NoPermissions" xml:space="preserve"><value>{0} (no USB permission)</value></data>
+  <data name="Device_Usb" xml:space="preserve"><value>{0} · USB</value><comment>invariant</comment></data>
+  <data name="Device_Wifi" xml:space="preserve"><value>{0} · Wi-Fi ({1})</value><comment>invariant</comment></data>
+  <data name="Address_Placeholder" xml:space="preserve"><value>Phone IP address for WiFi (optional)</value></data>
+  <data name="Address_Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Pin_Label" xml:space="preserve"><value>PIN shown on the phone</value></data>
+  <data name="Pin_Pair" xml:space="preserve"><value>Pair</value></data>
   <data name="Connect" xml:space="preserve"><value>Connect</value></data>
   <data name="Disconnect" xml:space="preserve"><value>Disconnect</value></data>
 
@@ -55,12 +61,13 @@
 
   <data name="Language_System" xml:space="preserve"><value>System default</value></data>
 
-  <data name="Status_AdbMissing" xml:space="preserve"><value>adb was not found. Install the Android platform-tools.</value></data>
-  <data name="Status_NoDevice" xml:space="preserve"><value>Connect the phone by USB with USB debugging enabled.</value></data>
+  <data name="Status_AdbMissing" xml:space="preserve"><value>adb was not found: install the Android platform-tools to connect by USB. WiFi connections work without it.</value></data>
+  <data name="Status_NoDevice" xml:space="preserve"><value>No phone found. Connect it by USB with USB debugging enabled, or turn on WiFi connections in the settings of the phone app.</value></data>
   <data name="Status_Unauthorized" xml:space="preserve"><value>Unlock the phone and accept the "Allow USB debugging?" prompt.</value></data>
   <data name="Status_Ready" xml:space="preserve"><value>Phone found. Press Connect.</value></data>
+  <data name="Status_ReadyNewWifi" xml:space="preserve"><value>Phone found on the network. Press Connect and type the PIN shown on the phone to pair it.</value></data>
   <data name="Status_Connecting" xml:space="preserve"><value>Connecting to the phone…</value></data>
-  <data name="Status_Connected" xml:space="preserve"><value>Connected to {0} {1}.</value></data>
+  <data name="Status_Connected" xml:space="preserve"><value>Connected to {0} {1} over {2}.</value></data>
   <data name="Status_Starting" xml:space="preserve"><value>Starting the camera…</value></data>
   <data name="Status_Streaming" xml:space="preserve"><value>Streaming {0} × {1} at {2} fps ({3}).</value></data>
   <data name="Status_Stopped" xml:space="preserve"><value>Stream stopped.</value></data>
@@ -76,5 +83,9 @@
   <data name="Error_app_not_installed" xml:space="preserve"><value>OpenACam is not installed on the phone.</value></data>
   <data name="Error_server_not_responding" xml:space="preserve"><value>The phone app did not answer. Open OpenACam on the phone, keep it unlocked and try again.</value></data>
   <data name="Error_connection_lost" xml:space="preserve"><value>The connection with the phone was lost.</value></data>
+  <data name="Error_pin_required" xml:space="preserve"><value>Type the PIN shown on the phone to pair it with this PC.</value></data>
+  <data name="Error_invalid_pin" xml:space="preserve"><value>Wrong PIN. Type the PIN the phone shows now.</value></data>
+  <data name="Error_wifi_unreachable" xml:space="preserve"><value>The phone did not answer over WiFi. Check that the PC and the phone are on the same network and that WiFi connections are on in the phone app.</value></data>
+  <data name="Error_certificate_changed" xml:space="preserve"><value>The security certificate of this phone changed, for example because OpenACam was reinstalled on it. Press Connect again to pair it again with its PIN.</value></data>
   <data name="Error_generic" xml:space="preserve"><value>Something went wrong: {0}</value></data>
 </root>

@@ -5,7 +5,7 @@ using OpenAcam.Core.Protocol;
 namespace OpenAcam.Core.Connection;
 
 /// <summary>A <see cref="PhoneConnection"/> over USB: owns the adb forward and removes it when disposed.</summary>
-public sealed class UsbPhoneLink : IAsyncDisposable
+public sealed class UsbPhoneLink : IPhoneLink
 {
     private const int MaxAttempts = 8;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(1);
@@ -20,6 +20,8 @@ public sealed class UsbPhoneLink : IAsyncDisposable
         this.port = port;
         Connection = connection;
     }
+
+    public PhoneTransport Transport => PhoneTransport.Usb;
 
     public string Serial { get; }
 

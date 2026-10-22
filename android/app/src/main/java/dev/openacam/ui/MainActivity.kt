@@ -9,18 +9,22 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.openacam.BuildConfig
 import dev.openacam.R
 import dev.openacam.databinding.ActivityMainBinding
+import dev.openacam.streaming.PairingManager
 import dev.openacam.streaming.StatusText
 import dev.openacam.streaming.StreamingService
 import dev.openacam.streaming.StreamingState
 import dev.openacam.streaming.StreamingStatus
+import dev.openacam.streaming.WifiStatus
 import dev.openacam.ui.diagnostics.DiagnosticsActivity
 import dev.openacam.ui.settings.SettingsActivity
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -52,9 +56,12 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
+        val pin = PairingManager.get(this).pin
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                StreamingState.status.collect(::render)
+                combine(StreamingState.status, StreamingState.wifi, pin, ::Triple).collect { (status, wifi, currentPin) ->
+                    render(status, wifi, currentPin)
+                }
             }
         }
 
@@ -74,11 +81,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun render(status: StreamingStatus) {
+    private fun render(status: StreamingStatus, wifi: WifiStatus, pin: String) {
         binding.statusText.text = StatusText.main(this, status)
         binding.serverButton.setText(
             if (status == StreamingStatus.Stopped) R.string.action_start_server else R.string.action_stop_server,
         )
+        binding.wifiText.isVisible = status != StreamingStatus.Stopped
+        binding.wifiText.text = StatusText.wifi(this, wifi, pin)
     }
 
     private fun requestServerStart() {

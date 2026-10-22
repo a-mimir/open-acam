@@ -4,16 +4,15 @@ using OpenAcam.Core.Protocol;
 namespace OpenAcam.Core.Connection;
 
 /// <summary>
-/// A protocol session with the phone over a TCP stream (an adb forward for USB). A background loop reads
-/// messages: replies complete pending requests, video and unsolicited errors are raised as events on that loop.
+/// A protocol session with the phone over a byte stream (an adb forward for USB, TLS for WiFi). A background
+/// loop reads messages: replies complete pending requests, video and unsolicited errors are raised as events on that loop.
 /// </summary>
 public sealed class PhoneConnection : IAsyncDisposable
 {
-    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
-    private readonly TcpClient client;
-    private readonly NetworkStream stream;
+    private readonly Stream stream;
     private readonly MessageReader reader;
     private readonly SemaphoreSlim writeLock = new(1, 1);
     private readonly CancellationTokenSource lifetime = new();
@@ -25,10 +24,9 @@ public sealed class PhoneConnection : IAsyncDisposable
     private long lastReceivedTicks = Environment.TickCount64;
     private int closed;
 
-    private PhoneConnection(TcpClient client)
+    private PhoneConnection(Stream stream)
     {
-        this.client = client;
-        stream = client.GetStream();
+        this.stream = stream;
         reader = new MessageReader(stream);
     }
 
@@ -48,22 +46,42 @@ public sealed class PhoneConnection : IAsyncDisposable
     /// <exception cref="IOException">When nothing answers, for example because the phone server is not running.</exception>
     public static async Task<PhoneConnection> ConnectAsync(string host, int port, string clientName, CancellationToken cancellationToken)
     {
-        var client = new TcpClient { NoDelay = true, ReceiveBufferSize = 1 << 20 };
+        var socket = CreateSocket();
         try
         {
-            await client.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
-            var connection = new PhoneConnection(client);
-            await connection.HandshakeAsync(clientName, cancellationToken).ConfigureAwait(false);
-            connection.readLoop = Task.Run(connection.ReadLoopAsync);
-            connection.pingLoop = Task.Run(connection.PingLoopAsync);
-            return connection;
+            await socket.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            client.Dispose();
+            socket.Dispose();
             throw;
         }
+        return await OpenAsync(new NetworkStream(socket, ownsSocket: true), new HelloRequest(ProtocolConstants.Version, clientName), cancellationToken)
+            .ConfigureAwait(false);
     }
+
+    /// <summary>Runs the HELLO handshake over an open stream. The connection owns the stream, also when this fails.</summary>
+    /// <exception cref="PhoneException">When the phone rejects the session (busy, PIN required...).</exception>
+    public static async Task<PhoneConnection> OpenAsync(Stream stream, HelloRequest hello, CancellationToken cancellationToken)
+    {
+        var connection = new PhoneConnection(stream);
+        try
+        {
+            await connection.HandshakeAsync(hello, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+        connection.readLoop = Task.Run(connection.ReadLoopAsync);
+        connection.pingLoop = Task.Run(connection.PingLoopAsync);
+        return connection;
+    }
+
+    /// <summary>A TCP socket tuned for the stream: no Nagle delay, room for a few large frames.</summary>
+    public static Socket CreateSocket() =>
+        new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true, ReceiveBufferSize = 1 << 20 };
 
     public async Task<Capabilities> GetCapabilitiesAsync(CancellationToken cancellationToken)
     {
@@ -103,10 +121,9 @@ public sealed class PhoneConnection : IAsyncDisposable
         }
     }
 
-    private async Task HandshakeAsync(string clientName, CancellationToken cancellationToken)
+    private async Task HandshakeAsync(HelloRequest hello, CancellationToken cancellationToken)
     {
-        await SendAsync(Message.Json(MessageType.Hello, new HelloRequest(ProtocolConstants.Version, clientName)), cancellationToken)
-            .ConfigureAwait(false);
+        await SendAsync(Message.Json(MessageType.Hello, hello), cancellationToken).ConfigureAwait(false);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(HandshakeTimeout);
         while (true)
@@ -222,7 +239,7 @@ public sealed class PhoneConnection : IAsyncDisposable
     {
         if (Interlocked.Exchange(ref closed, 1) != 0) return;
         lifetime.Cancel();
-        client.Dispose();
+        stream.Dispose();
         FailPending(reason ?? new ObjectDisposedException(nameof(PhoneConnection)));
         if (notify) Disconnected?.Invoke(reason);
     }

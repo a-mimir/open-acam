@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Runtime.Versioning;
 using OpenAcam.Cli;
 using OpenAcam.Core.Adb;
 using OpenAcam.Core.Connection;
+using OpenAcam.Core.Discovery;
 using OpenAcam.Core.Protocol;
 using OpenAcam.Core.Video;
 using OpenAcam.Media.Windows;
@@ -15,8 +17,14 @@ using OpenAcam.Media.Windows.VirtualCamera;
 const string Usage = """
     Usage:
       openacam-cli devices
-      openacam-cli stream [--serial SERIAL] [--camera ID] [--codec mjpeg|h264] [--size WxH] [--fps N]
-                          [--seconds N] [--bitrate MBPS] [--quality 1-100] [--snapshot FILE.bmp] [--vcam]
+      openacam-cli wifi-devices [IP...]
+          Browses the local network (mDNS) for phones with WiFi connections allowed. Known phone
+          addresses are also asked directly, which finds phones that ignore multicast while asleep.
+      openacam-cli stream [--serial SERIAL | --wifi HOST [--pin PIN | --token TOKEN] [--fingerprint SHA256]]
+                          [--camera ID] [--codec mjpeg|h264] [--size WxH] [--fps N] [--seconds N]
+                          [--bitrate MBPS] [--quality 1-100] [--snapshot FILE.bmp] [--vcam]
+          --wifi connects over TLS; the first time pass the PIN shown on the phone, later the printed
+          token and fingerprint.
           --vcam also registers the "OpenACam" virtual camera and feeds it while streaming.
       openacam-cli vcam-snapshot [--size WxH] [--fps N] [--seconds N] [--snapshot FILE.bmp]
           Reads the "OpenACam" virtual camera like a camera app does and reports its frame rate.
@@ -38,6 +46,9 @@ Console.CancelKeyPress += (_, e) =>
 try
 {
     if (args[0] == "vcam-snapshot") return ReadVirtualCamera(Options.Parse(args.AsSpan(1)));
+    if (args[0] == "wifi-devices") return await ListWifiDevicesAsync(args[1..], cancel.Token);
+    var options = args[0] == "stream" ? Options.Parse(args.AsSpan(1)) : null;
+    if (options?.WifiHost is not null) return await StreamAsync(await ConnectWifiAsync(options, cancel.Token), options, cancel.Token);
 
     var adbPath = AdbLocator.Find();
     if (adbPath is null) return Fail("adb was not found. Install the Android platform-tools or set OPENACAM_ADB.");
@@ -45,13 +56,17 @@ try
     return args[0] switch
     {
         "devices" => await ListDevicesAsync(adb, cancel.Token),
-        "stream" => await StreamAsync(adb, Options.Parse(args.AsSpan(1)), cancel.Token),
+        "stream" => await StreamAsync(await ConnectUsbAsync(adb, options!, cancel.Token), options!, cancel.Token),
         _ => Fail($"Unknown command '{args[0]}'.\n{Usage}"),
     };
 }
 catch (PhoneException e)
 {
     return Fail($"{e.Code}: {e.Message}");
+}
+catch (ArgumentException e)
+{
+    return Fail(e.Message);
 }
 catch (VirtualCameraException e)
 {
@@ -118,17 +133,52 @@ static async Task<int> ListDevicesAsync(AdbClient adb, CancellationToken cancell
     return 0;
 }
 
-static async Task<int> StreamAsync(AdbClient adb, Options options, CancellationToken cancellationToken)
+static async Task<int> ListWifiDevicesAsync(string[] knownAddresses, CancellationToken cancellationToken)
+{
+    var known = knownAddresses.Select(a => IPAddress.TryParse(a, out var address) ? address : throw new ArgumentException($"Not an IP address: {a}"));
+    var phones = await MdnsBrowser.BrowseAsync(known.ToList(), TimeSpan.FromSeconds(3), cancellationToken);
+    if (phones.Count == 0) Console.WriteLine("No phones found. Turn on \"Allow WiFi connections\" in the phone app settings.");
+    foreach (var phone in phones)
+    {
+        Console.WriteLine($"{phone.Address}:{phone.Port}\t{phone.Name}\tmodel={phone.Model}\tid={phone.PhoneId}\tproto={phone.ProtocolVersion}");
+    }
+    return 0;
+}
+
+static async Task<IPhoneLink> ConnectUsbAsync(AdbClient adb, Options options, CancellationToken cancellationToken)
 {
     var devices = await adb.GetDevicesAsync(cancellationToken);
-    var device = devices.FirstOrDefault(d => options.Serial is null ? d.State == AdbDeviceState.Device : d.Serial == options.Serial);
-    if (device is null) return Fail("No authorized device found.");
-    if (device.State != AdbDeviceState.Device) return Fail($"{device.Serial} is {device.State}.");
+    var device = devices.FirstOrDefault(d => options.Serial is null ? d.State == AdbDeviceState.Device : d.Serial == options.Serial)
+        ?? throw new ArgumentException("No authorized device found.");
+    if (device.State != AdbDeviceState.Device) throw new ArgumentException($"{device.Serial} is {device.State}.");
+    return await UsbPhoneLink.ConnectAsync(adb, device.Serial, "openacam-cli", cancellationToken);
+}
 
-    await using var link = await UsbPhoneLink.ConnectAsync(adb, device.Serial, "openacam-cli", cancellationToken);
+static async Task<IPhoneLink> ConnectWifiAsync(Options options, CancellationToken cancellationToken)
+{
+    var host = options.WifiHost!;
+    var port = ProtocolConstants.WifiPort;
+    if (host.LastIndexOf(':') is var colon and > 0 && int.TryParse(host[(colon + 1)..], CultureInfo.InvariantCulture, out var parsed))
+    {
+        port = parsed;
+        host = host[..colon];
+    }
+    var credentials = new WifiCredentials(options.Fingerprint, options.Token, options.Pin);
+    var link = await WifiPhoneLink.ConnectAsync(host, port, "openacam-cli", credentials, cancellationToken);
+    Console.WriteLine($"TLS certificate fingerprint: {link.Fingerprint}");
+    if (link.Connection.Phone.PairingToken is { } token)
+    {
+        Console.WriteLine($"Paired. Next time use --token {token} --fingerprint {link.Fingerprint}");
+    }
+    return link;
+}
+
+static async Task<int> StreamAsync(IPhoneLink phoneLink, Options options, CancellationToken cancellationToken)
+{
+    await using var link = phoneLink;
     var connection = link.Connection;
     var phone = connection.Phone;
-    Console.WriteLine($"Connected to {phone.Manufacturer} {phone.Model} (Android API {phone.AndroidSdk}, app {phone.AppVersion})");
+    Console.WriteLine($"Connected to {phone.Manufacturer} {phone.Model} over {link.Transport} (Android API {phone.AndroidSdk}, app {phone.AppVersion})");
 
     var capabilities = await connection.GetCapabilitiesAsync(cancellationToken);
     foreach (var camera in capabilities.Cameras)

@@ -7,6 +7,8 @@
     <string name="summary_device" translatable="false">%1$s %2$s · Android %3$s (API %4$d)</string>
     <string name="probe_label" translatable="false">%1$s %2$dx%3$d @ %4$d-%5$d</string>
     <string name="stream_summary" translatable="false">%1$dx%2$d · %3$d fps · %4$s</string>
+    <string name="transport_usb" translatable="false">USB</string>
+    <string name="transport_wifi" translatable="false">Wi-Fi</string>
 
     <!-- Common -->
     <string name="yes">yes</string>
@@ -16,9 +18,13 @@
     <!-- Main screen -->
     <string name="main_tagline">Use your phone as a webcam for your PC.</string>
     <string name="main_status_stopped">The server is off. Start it so the PC can connect.</string>
-    <string name="main_status_listening">Waiting for the PC. Connect the phone by USB and press Connect in OpenACam on the PC.</string>
-    <string name="main_status_connected">Connected to %1$s.</string>
-    <string name="main_status_streaming">Streaming to %1$s: %2$s</string>
+    <string name="main_status_listening">Waiting for the PC. Choose this phone in OpenACam on the PC and press Connect.</string>
+    <string name="main_status_connected">Connected to %1$s over %2$s.</string>
+    <string name="main_status_streaming">Streaming to %1$s over %2$s: %3$s</string>
+    <string name="main_wifi_disabled">WiFi connections are off. You can turn them on in Settings.</string>
+    <string name="main_wifi_no_network">WiFi connections are on, but the phone is not connected to a WiFi network.</string>
+    <string name="main_wifi_listening">WiFi: %1$s · PIN to pair a new PC: %2$s</string>
+    <string name="main_wifi_failed">The WiFi server could not start (%1$s).</string>
     <string name="main_camera_permission_needed">OpenACam needs the camera permission to stream.</string>
     <string name="action_start_server">Start server</string>
     <string name="action_stop_server">Stop server</string>
@@ -29,8 +35,8 @@
     <!-- Streaming notification -->
     <string name="notification_channel_streaming">Streaming</string>
     <string name="notification_listening">Waiting for the PC</string>
-    <string name="notification_connected">Connected to %1$s</string>
-    <string name="notification_streaming">Streaming %1$s</string>
+    <string name="notification_connected">Connected to %1$s (%2$s)</string>
+    <string name="notification_streaming">Streaming %1$s (%2$s)</string>
     <string name="notification_action_stop">Stop</string>
 
     <!-- Settings -->
@@ -38,6 +44,12 @@
     <string name="pref_category_general">General</string>
     <string name="pref_language_title">Language</string>
     <string name="language_system">System default</string>
+    <string name="pref_category_connections">Connections</string>
+    <string name="pref_wifi_title">Allow WiFi connections</string>
+    <string name="pref_wifi_summary">PCs on the same network can connect after typing the PIN shown on the main screen. The video is encrypted.</string>
+    <string name="pref_forget_title">Forget paired PCs</string>
+    <string name="pref_forget_summary">Paired PCs: %1$d</string>
+    <string name="pref_forget_done">Paired PCs forgotten</string>
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">Camera diagnostics</string>

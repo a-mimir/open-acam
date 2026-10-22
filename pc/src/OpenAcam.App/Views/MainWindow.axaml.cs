@@ -21,12 +21,14 @@ public partial class MainWindow : Window
         {
             viewModel.FrameReady -= OnFrameReady;
             viewModel.PreviewCleared -= OnPreviewCleared;
+            viewModel.PinRequested -= OnPinRequested;
         }
         viewModel = DataContext as MainViewModel;
         if (viewModel is not null)
         {
             viewModel.FrameReady += OnFrameReady;
             viewModel.PreviewCleared += OnPreviewCleared;
+            viewModel.PinRequested += OnPinRequested;
         }
     }
 
@@ -48,4 +50,6 @@ public partial class MainWindow : Window
     private void OnFrameReady(Nv12Frame frame) => Video.SubmitFrame(frame);
 
     private void OnPreviewCleared() => Video.Clear();
+
+    private void OnPinRequested() => PinBox.Focus();
 }

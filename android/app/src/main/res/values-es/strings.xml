@@ -8,9 +8,13 @@
     <!-- Main screen -->
     <string name="main_tagline">Usa tu celular como webcam para tu PC.</string>
     <string name="main_status_stopped">El servidor está apagado. Enciéndelo para que el PC pueda conectarse.</string>
-    <string name="main_status_listening">Esperando al PC. Conecta el celular por USB y presiona Conectar en OpenACam en el PC.</string>
-    <string name="main_status_connected">Conectado a %1$s.</string>
-    <string name="main_status_streaming">Transmitiendo a %1$s: %2$s</string>
+    <string name="main_status_listening">Esperando al PC. Elige este celular en OpenACam en el PC y presiona Conectar.</string>
+    <string name="main_status_connected">Conectado a %1$s por %2$s.</string>
+    <string name="main_status_streaming">Transmitiendo a %1$s por %2$s: %3$s</string>
+    <string name="main_wifi_disabled">Las conexiones por WiFi están apagadas. Puedes activarlas en Configuración.</string>
+    <string name="main_wifi_no_network">Las conexiones por WiFi están activadas, pero el teléfono no está conectado a una red WiFi.</string>
+    <string name="main_wifi_listening">WiFi: %1$s · PIN para emparejar un PC nuevo: %2$s</string>
+    <string name="main_wifi_failed">No se pudo iniciar el servidor WiFi (%1$s).</string>
     <string name="main_camera_permission_needed">OpenACam necesita el permiso de cámara para transmitir.</string>
     <string name="action_start_server">Iniciar servidor</string>
     <string name="action_stop_server">Detener servidor</string>
@@ -21,8 +25,8 @@
     <!-- Streaming notification -->
     <string name="notification_channel_streaming">Transmisión</string>
     <string name="notification_listening">Esperando al PC</string>
-    <string name="notification_connected">Conectado a %1$s</string>
-    <string name="notification_streaming">Transmitiendo %1$s</string>
+    <string name="notification_connected">Conectado a %1$s (%2$s)</string>
+    <string name="notification_streaming">Transmitiendo %1$s (%2$s)</string>
     <string name="notification_action_stop">Detener</string>
 
     <!-- Settings -->
@@ -30,6 +34,12 @@
     <string name="pref_category_general">General</string>
     <string name="pref_language_title">Idioma</string>
     <string name="language_system">Predeterminado del sistema</string>
+    <string name="pref_category_connections">Conexiones</string>
+    <string name="pref_wifi_title">Permitir conexiones por WiFi</string>
+    <string name="pref_wifi_summary">Los PC de la misma red pueden conectarse escribiendo el PIN que aparece en la pantalla principal. El video va cifrado.</string>
+    <string name="pref_forget_title">Olvidar los PC emparejados</string>
+    <string name="pref_forget_summary">PC emparejados: %1$d</string>
+    <string name="pref_forget_done">Se olvidaron los PC emparejados</string>
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnóstico de cámara</string>

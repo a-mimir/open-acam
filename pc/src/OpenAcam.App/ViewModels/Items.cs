@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenAcam.App.Localization;
 using OpenAcam.Core.Adb;
+using OpenAcam.Core.Connection;
 using OpenAcam.Core.Protocol;
 
 namespace OpenAcam.App.ViewModels;
@@ -17,17 +18,57 @@ public abstract class LocalizedItem : ObservableObject
     protected abstract string Describe(Localizer localizer);
 }
 
-public sealed class DeviceItem(AdbDevice device) : LocalizedItem
+/// <summary>A phone in the device list, over USB or WiFi.</summary>
+public abstract class DeviceItem : LocalizedItem
+{
+    /// <summary>Identifies the phone across list refreshes, to keep it selected.</summary>
+    public abstract string Key { get; }
+
+    public abstract PhoneTransport Transport { get; }
+
+    public abstract bool CanConnect { get; }
+
+    /// <summary>Everything the item shows; the list is only rebuilt when a snapshot changes.</summary>
+    public abstract object Snapshot { get; }
+}
+
+public sealed class UsbDeviceItem(AdbDevice device) : DeviceItem
 {
     public AdbDevice Device { get; } = device;
+
+    public override string Key => $"usb:{Device.Serial}";
+
+    public override PhoneTransport Transport => PhoneTransport.Usb;
+
+    public override bool CanConnect => Device.State == AdbDeviceState.Device;
+
+    public override object Snapshot => Device;
 
     protected override string Describe(Localizer localizer) => Device.State switch
     {
         AdbDeviceState.Unauthorized => localizer.Format("Device_Unauthorized", Device.DisplayName),
         AdbDeviceState.Offline => localizer.Format("Device_Offline", Device.DisplayName),
         AdbDeviceState.NoPermissions => localizer.Format("Device_NoPermissions", Device.DisplayName),
-        _ => Device.DisplayName,
+        _ => localizer.Format("Device_Usb", Device.DisplayName),
     };
+}
+
+/// <summary>Where to reach a phone over WiFi: found by mDNS, remembered from a pairing, or typed in.</summary>
+public sealed record WifiTarget(string Name, string Address, int Port, string? PhoneId, bool IsPaired);
+
+public sealed class WifiDeviceItem(WifiTarget target) : DeviceItem
+{
+    public WifiTarget Target { get; } = target;
+
+    public override string Key => Target.PhoneId is { } id ? $"wifi:{id}" : $"wifi:{Target.Address}";
+
+    public override PhoneTransport Transport => PhoneTransport.Wifi;
+
+    public override bool CanConnect => true;
+
+    public override object Snapshot => Target;
+
+    protected override string Describe(Localizer localizer) => localizer.Format("Device_Wifi", Target.Name, Target.Address);
 }
 
 public sealed class CameraItem(CameraCapabilities camera) : LocalizedItem

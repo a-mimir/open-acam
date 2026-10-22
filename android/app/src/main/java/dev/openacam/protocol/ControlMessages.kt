@@ -11,11 +11,14 @@ enum class VideoCodec(val wireName: String) {
     }
 }
 
-data class Hello(val protocolVersion: Int, val clientName: String) {
+/** [pin] and [token] are only used over WiFi, see docs/protocol.md "WiFi pairing". */
+data class Hello(val protocolVersion: Int, val clientName: String, val pin: String? = null, val token: String? = null) {
     companion object {
         fun parse(json: JSONObject): Hello = Hello(
             protocolVersion = json.optInt("protocolVersion", -1),
             clientName = json.optString("clientName", "PC"),
+            pin = json.optString("pin").ifEmpty { null },
+            token = json.optString("token").ifEmpty { null },
         )
     }
 }

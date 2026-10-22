@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -7,6 +9,8 @@ using OpenAcam.App.Localization;
 using OpenAcam.App.Settings;
 using OpenAcam.App.Streaming;
 using OpenAcam.Core.Adb;
+using OpenAcam.Core.Connection;
+using OpenAcam.Core.Discovery;
 using OpenAcam.Core.Protocol;
 using OpenAcam.Core.Video;
 
@@ -15,12 +19,17 @@ namespace OpenAcam.App.ViewModels;
 public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
 {
     private static readonly TimeSpan DevicePollInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan WifiBrowseInterval = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan WifiBrowseDuration = TimeSpan.FromSeconds(1.5);
+    /// <summary>A phone that misses a few browses (lossy multicast) stays listed for this long.</summary>
+    private static readonly TimeSpan WifiForgetAfter = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan RestartDelay = TimeSpan.FromMilliseconds(400);
 
     private readonly Localizer localizer = Localizer.Instance;
     private readonly SettingsStore settingsStore;
     private readonly AdbClient? adb;
     private readonly DispatcherTimer devicePoll = new() { Interval = DevicePollInterval };
+    private readonly DispatcherTimer wifiBrowse = new() { Interval = WifiBrowseInterval };
     private readonly DispatcherTimer statsTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer restartTimer = new() { Interval = RestartDelay };
     private readonly VirtualCameraService virtualCamera = new();
@@ -31,6 +40,12 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     private bool statusIsDeviceHint = true;
     private bool updatingSelections;
     private bool polling;
+    private bool browsing;
+    private IReadOnlyList<AdbDevice> usbDevices = [];
+    /// <summary>Phones found by mDNS, by phone id (or address), with the time they last answered.</summary>
+    private readonly Dictionary<string, (DiscoveredPhone Phone, long SeenAt)> discovered = [];
+    /// <summary>Addresses typed in this session.</summary>
+    private readonly List<string> manualAddresses = [];
 
     public MainViewModel(SettingsStore settingsStore, AppSettings settings)
     {
@@ -42,7 +57,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         Languages = [new LanguageItem(AppLanguage.System), new LanguageItem(AppLanguage.English), new LanguageItem(AppLanguage.Spanish)];
 
         updatingSelections = true;
-        SelectedCodec = Codecs.First(c => c.Codec == settings.Codec);
+        SelectedCodec = Codecs.First(c => c.Codec == settings.UsbCodec);
         JpegQuality = settings.JpegQuality;
         BitrateMbps = settings.BitrateMbps;
         Rotation = settings.Rotation;
@@ -53,6 +68,8 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         status = () => localizer[adb is null ? "Status_AdbMissing" : "Status_NoDevice"];
         StatusText = status();
         StatsText = "";
+        Pin = "";
+        ManualAddress = "";
         localizer.LanguageChanged += OnLanguageChanged;
 
         virtualCamera.Rotation = Rotation;
@@ -60,22 +77,33 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         virtualCamera.StateChanged += () => Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(VirtualCameraText)));
         _ = virtualCamera.StartAsync();
 
-        devicePoll.Tick += async (_, _) => await PollDevicesAsync();
+        devicePoll.Tick += async (_, _) => await PollUsbAsync();
+        wifiBrowse.Tick += async (_, _) => await BrowseWifiAsync();
         statsTimer.Tick += (_, _) => UpdateStats();
         restartTimer.Tick += async (_, _) =>
         {
             restartTimer.Stop();
             await StartStreamAsync();
         };
+        // The first USB poll builds the list, so a phone on USB is preferred over the same phone on WiFi.
         if (adb is not null)
         {
             devicePoll.Start();
-            _ = PollDevicesAsync();
+            _ = PollUsbAsync(force: true);
         }
+        else
+        {
+            RebuildDevices(force: true);
+        }
+        wifiBrowse.Start();
+        _ = BrowseWifiAsync();
     }
 
     /// <summary>Raised on the decoding thread. The handler owns the frame and must dispose it.</summary>
     public event Action<Nv12Frame>? FrameReady;
+
+    /// <summary>Raised on the UI thread when the PIN box appears, so the view can focus it.</summary>
+    public event Action? PinRequested;
 
     /// <summary>Raised on the UI thread when the preview should go blank.</summary>
     public event Action? PreviewCleared;
@@ -136,7 +164,21 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanEditDevice))]
+    [NotifyCanExecuteChangedFor(nameof(PairCommand), nameof(AddAddressCommand))]
     public partial bool IsBusy { get; set; }
+
+    /// <summary>The selected WiFi phone asked for its PIN.</summary>
+    [ObservableProperty]
+    public partial bool IsPinNeeded { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PairCommand))]
+    public partial string Pin { get; set; }
+
+    /// <summary>A WiFi address typed by the user, for networks where mDNS does not get through.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddAddressCommand))]
+    public partial string ManualAddress { get; set; }
 
     [ObservableProperty]
     public partial string StatusText { get; set; }
@@ -169,6 +211,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         devicePoll.Stop();
+        wifiBrowse.Stop();
         statsTimer.Stop();
         restartTimer.Stop();
         localizer.LanguageChanged -= OnLanguageChanged;
@@ -177,23 +220,46 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     }
 
     [RelayCommand]
-    private Task RefreshDevicesAsync() => PollDevicesAsync();
+    private async Task RefreshDevicesAsync()
+    {
+        await PollUsbAsync(force: true);
+        await BrowseWifiAsync();
+    }
 
     [RelayCommand(CanExecute = nameof(CanToggleConnection))]
     private async Task ToggleConnectionAsync()
     {
         if (controller is null)
         {
-            await ConnectAsync();
+            await ConnectAsync(pin: null);
         }
         else
         {
             await DisconnectAsync();
-            await PollDevicesAsync(force: true);
+            await PollUsbAsync(force: true);
         }
     }
 
-    private bool CanToggleConnection() => controller is not null || SelectedDevice?.Device.State == AdbDeviceState.Device;
+    private bool CanToggleConnection() => controller is not null || SelectedDevice?.CanConnect == true;
+
+    [RelayCommand(CanExecute = nameof(CanPair))]
+    private Task PairAsync() => ConnectAsync(Pin.Trim());
+
+    private bool CanPair() => !IsBusy && Pin.Trim() is { Length: 6 } pin && pin.All(char.IsAsciiDigit);
+
+    [RelayCommand(CanExecute = nameof(CanAddAddress))]
+    private void AddAddress()
+    {
+        if (!TryParseAddress(ManualAddress, out var address)) return;
+        var text = address.ToString();
+        if (!manualAddresses.Contains(text)) manualAddresses.Add(text);
+        ManualAddress = "";
+        RebuildDevices(force: true);
+        SelectedDevice = Devices.OfType<WifiDeviceItem>().FirstOrDefault(d => d.Target.Address == text) ?? SelectedDevice;
+        _ = BrowseWifiAsync();
+    }
+
+    private bool CanAddAddress() => !IsBusy && TryParseAddress(ManualAddress, out _);
 
     [RelayCommand(CanExecute = nameof(IsConnected))]
     private async Task ToggleStreamAsync()
@@ -205,7 +271,21 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     [RelayCommand]
     private void Rotate() => Rotation = (Rotation + 90) % 360;
 
-    partial void OnSelectedDeviceChanged(DeviceItem? value) => ToggleConnectionCommand.NotifyCanExecuteChanged();
+    partial void OnSelectedDeviceChanged(DeviceItem? oldValue, DeviceItem? newValue)
+    {
+        ToggleConnectionCommand.NotifyCanExecuteChanged();
+        // List refreshes replace the items; only a different phone resets the PIN box and the codec.
+        if (oldValue?.Key == newValue?.Key) return;
+        IsPinNeeded = false;
+        Pin = "";
+        if (controller is not null || newValue is null) return;
+        // Each transport keeps its own codec: MJPEG suits USB, H.264 suits WiFi.
+        var codec = newValue.Transport == PhoneTransport.Wifi ? settings.WifiCodec : settings.UsbCodec;
+        updatingSelections = true;
+        SelectedCodec = Codecs.First(c => c.Codec == codec);
+        updatingSelections = false;
+        if (statusIsDeviceHint) ShowDeviceHint();
+    }
 
     partial void OnSelectedCameraChanged(CameraItem? value)
     {
@@ -262,9 +342,9 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         SaveSettings();
     }
 
-    private async Task PollDevicesAsync() => await PollDevicesAsync(force: false);
+    private async Task PollUsbAsync() => await PollUsbAsync(force: false);
 
-    private async Task PollDevicesAsync(bool force)
+    private async Task PollUsbAsync(bool force)
     {
         if (adb is null || controller is not null || IsBusy || polling) return;
         polling = true;
@@ -272,7 +352,8 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         {
             var devices = await adb.GetDevicesAsync(CancellationToken.None);
             if (controller is not null) return;
-            UpdateDevices(devices, force);
+            usbDevices = devices;
+            RebuildDevices(force);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -284,41 +365,104 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         }
     }
 
-    private void UpdateDevices(IReadOnlyList<AdbDevice> devices, bool force)
+    private async Task BrowseWifiAsync()
     {
-        bool changed = !devices.SequenceEqual(Devices.Select(d => d.Device));
+        if (controller is not null || IsBusy || browsing) return;
+        browsing = true;
+        try
+        {
+            var known = settings.PairedPhones.Select(p => p.LastAddress).Concat(manualAddresses)
+                .Select(a => IPAddress.TryParse(a, out var address) ? address : null)
+                .OfType<IPAddress>()
+                .ToList();
+            var phones = await MdnsBrowser.BrowseAsync(known, WifiBrowseDuration, CancellationToken.None);
+            if (controller is not null) return;
+            var now = Environment.TickCount64;
+            foreach (var phone in phones) discovered[phone.PhoneId ?? phone.Address.ToString()] = (phone, now);
+            var stale = discovered.Where(d => now - d.Value.SeenAt > WifiForgetAfter.TotalMilliseconds).Select(d => d.Key).ToList();
+            foreach (var key in stale) discovered.Remove(key);
+            RebuildDevices(force: false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Trace.TraceWarning($"WiFi browse failed: {e.Message}");
+        }
+        finally
+        {
+            browsing = false;
+        }
+    }
+
+    /// <summary>USB devices, then WiFi phones: found by mDNS, paired before (at their last address), or typed in.</summary>
+    private void RebuildDevices(bool force)
+    {
+        if (controller is not null) return;
+        var wifi = new List<WifiTarget>();
+        foreach (var (phone, _) in discovered.Values)
+        {
+            var pairing = settings.PairedPhones.FirstOrDefault(p => p.PhoneId == phone.PhoneId);
+            var name = pairing?.Name ?? phone.Model ?? phone.Name;
+            wifi.Add(new WifiTarget(name, phone.Address.ToString(), phone.Port, phone.PhoneId, pairing?.Token is not null));
+        }
+        foreach (var pairing in settings.PairedPhones)
+        {
+            if (pairing.LastAddress is null || wifi.Any(t => t.PhoneId == pairing.PhoneId)) continue;
+            wifi.Add(new WifiTarget(pairing.Name, pairing.LastAddress, ProtocolConstants.WifiPort, pairing.PhoneId, pairing.Token is not null));
+        }
+        foreach (var address in manualAddresses)
+        {
+            if (!wifi.Any(t => t.Address == address)) wifi.Add(new WifiTarget(address, address, ProtocolConstants.WifiPort, null, false));
+        }
+        var items = usbDevices.Select(d => (DeviceItem)new UsbDeviceItem(d)).Concat(wifi.Select(t => new WifiDeviceItem(t))).ToList();
+
+        bool changed = !items.Select(i => i.Snapshot).SequenceEqual(Devices.Select(d => d.Snapshot));
         if (changed)
         {
-            var selectedSerial = SelectedDevice?.Device.Serial;
+            var previous = SelectedDevice;
             Devices.Clear();
-            foreach (var device in devices) Devices.Add(new DeviceItem(device));
-            SelectedDevice = Devices.FirstOrDefault(d => d.Device.Serial == selectedSerial)
-                ?? Devices.FirstOrDefault(d => d.Device.State == AdbDeviceState.Device)
+            foreach (var item in items) Devices.Add(item);
+            SelectedDevice = Devices.FirstOrDefault(d => d.Key == previous?.Key)
+                // A typed address becomes a discovered phone once it answers mDNS.
+                ?? (previous is WifiDeviceItem old ? Devices.OfType<WifiDeviceItem>().FirstOrDefault(d => d.Target.Address == old.Target.Address) : null)
+                ?? Devices.FirstOrDefault(d => d is UsbDeviceItem { CanConnect: true })
+                ?? Devices.FirstOrDefault(d => d.CanConnect)
                 ?? Devices.FirstOrDefault();
         }
-        if (changed || force || statusIsDeviceHint)
-        {
-            statusIsDeviceHint = true;
-            SetStatus(() => SelectedDevice switch
-            {
-                null => localizer["Status_NoDevice"],
-                { Device.State: AdbDeviceState.Device } => localizer["Status_Ready"],
-                _ => localizer["Status_Unauthorized"],
-            });
-        }
+        if (changed || force || statusIsDeviceHint) ShowDeviceHint();
         ToggleConnectionCommand.NotifyCanExecuteChanged();
     }
 
-    private async Task ConnectAsync()
+    private void ShowDeviceHint()
     {
-        if (adb is null || SelectedDevice is not { Device.State: AdbDeviceState.Device } device) return;
+        statusIsDeviceHint = true;
+        SetStatus(() => SelectedDevice switch
+        {
+            null => localizer[adb is null ? "Status_AdbMissing" : "Status_NoDevice"],
+            UsbDeviceItem { CanConnect: false } => localizer["Status_Unauthorized"],
+            WifiDeviceItem { Target.IsPaired: false } => localizer["Status_ReadyNewWifi"],
+            _ => localizer["Status_Ready"],
+        });
+    }
+
+    private async Task ConnectAsync(string? pin)
+    {
+        if (SelectedDevice is not { CanConnect: true } device) return;
         IsBusy = true;
         statusIsDeviceHint = false;
         SetStatus(() => localizer["Status_Connecting"]);
         try
         {
-            var connected = await PhoneController.ConnectAsync(adb, device.Device.Serial, CancellationToken.None);
+            IPhoneLink link = device switch
+            {
+                UsbDeviceItem usb when adb is not null =>
+                    await UsbPhoneLink.ConnectAsync(adb, usb.Device.Serial, Environment.MachineName, CancellationToken.None),
+                WifiDeviceItem wifi => await ConnectWifiAsync(wifi.Target, pin),
+                _ => throw new InvalidOperationException($"Cannot connect to {device.Key}"),
+            };
+            var connected = await PhoneController.CreateAsync(link, CancellationToken.None);
             controller = connected;
+            IsPinNeeded = false;
+            Pin = "";
             connected.FrameDecoded += frame =>
             {
                 virtualCamera.Publish(frame);
@@ -334,9 +478,17 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
             IsConnected = true;
             ToggleConnectionCommand.NotifyCanExecuteChanged();
             var phone = connected.Phone;
-            SetStatus(() => localizer.Format("Status_Connected", phone.Manufacturer, phone.Model));
+            var transport = TransportName(connected.Transport);
+            SetStatus(() => localizer.Format("Status_Connected", phone.Manufacturer, phone.Model, transport));
             BuildCameraList(connected.Capabilities);
             await StartStreamAsync();
+        }
+        catch (PhoneException e) when (e.Code is ErrorCodes.PinRequired or ErrorCodes.InvalidPin)
+        {
+            IsPinNeeded = true;
+            Pin = "";
+            SetError(e);
+            PinRequested?.Invoke();
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -346,6 +498,45 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>Connects with the stored pairing (pinned certificate and token), or pairs with <paramref name="pin"/>.</summary>
+    private async Task<IPhoneLink> ConnectWifiAsync(WifiTarget target, string? pin)
+    {
+        var pairing = settings.PairedPhones.FirstOrDefault(p => target.PhoneId is null ? p.LastAddress == target.Address : p.PhoneId == target.PhoneId);
+        var credentials = new WifiCredentials(pairing?.Fingerprint, pairing?.Token, pin);
+        WifiPhoneLink link;
+        try
+        {
+            link = await WifiPhoneLink.ConnectAsync(target.Address, target.Port, Environment.MachineName, credentials, CancellationToken.None);
+        }
+        catch (PhoneException e) when (pairing is not null && e.Code == ErrorCodes.PinRequired)
+        {
+            // The phone forgot this PC; its certificate stays pinned while pairing again.
+            SavePairing(pairing with { Token = null });
+            throw;
+        }
+        catch (PhoneException e) when (pairing is not null && e.Code == ErrorCodes.CertificateChanged)
+        {
+            // Typing the PIN again is how the user accepts the new certificate.
+            SavePairings(settings.PairedPhones.Where(p => p.PhoneId != pairing.PhoneId));
+            throw;
+        }
+        var phone = link.Connection.Phone;
+        if (phone.PhoneId is { } id && (phone.PairingToken ?? pairing?.Token) is { } token)
+        {
+            SavePairing(new PairedPhone(id, $"{phone.Manufacturer} {phone.Model}", link.Fingerprint, token, target.Address));
+        }
+        return link;
+    }
+
+    private void SavePairing(PairedPhone pairing) =>
+        SavePairings(settings.PairedPhones.Where(p => p.PhoneId != pairing.PhoneId).Append(pairing));
+
+    private void SavePairings(IEnumerable<PairedPhone> pairings)
+    {
+        settings = settings with { PairedPhones = pairings.ToList() };
+        settingsStore.Save(settings);
     }
 
     private async Task DisconnectAsync()
@@ -366,6 +557,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         PreviewCleared?.Invoke();
         ToggleConnectionCommand.NotifyCanExecuteChanged();
         await current.DisposeAsync();
+        RebuildDevices(force: false);
     }
 
     private async Task OnDisconnectedAsync(PhoneController source)
@@ -527,6 +719,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     private void SaveSettings()
     {
         if (updatingSelections) return;
+        var transport = controller?.Transport ?? SelectedDevice?.Transport ?? PhoneTransport.Usb;
         settings = settings with
         {
             Language = Localizer.ToSettingValue(SelectedLanguage.Language),
@@ -534,7 +727,8 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
             Width = SelectedResolution?.Mode.Width ?? settings.Width,
             Height = SelectedResolution?.Mode.Height ?? settings.Height,
             Fps = SelectedFrameRate?.Fps ?? settings.Fps,
-            Codec = SelectedCodec.Codec,
+            UsbCodec = transport == PhoneTransport.Usb ? SelectedCodec.Codec : settings.UsbCodec,
+            WifiCodec = transport == PhoneTransport.Wifi ? SelectedCodec.Codec : settings.WifiCodec,
             JpegQuality = JpegQuality,
             BitrateMbps = BitrateMbps,
             Rotation = Rotation,
@@ -542,6 +736,11 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         };
         settingsStore.Save(settings);
     }
+
+    private static string TransportName(PhoneTransport transport) => transport == PhoneTransport.Wifi ? "Wi-Fi" : "USB";
+
+    private static bool TryParseAddress(string text, out IPAddress address) =>
+        IPAddress.TryParse(text.Trim(), out address!) && address.AddressFamily == AddressFamily.InterNetwork;
 
     private void SetStatus(Func<string> text)
     {

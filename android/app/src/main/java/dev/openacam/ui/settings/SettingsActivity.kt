@@ -2,10 +2,14 @@ package dev.openacam.ui.settings
 
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import android.widget.Toast
 import androidx.preference.ListPreference
+import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import dev.openacam.R
 import dev.openacam.settings.AppLanguage
+import dev.openacam.settings.StreamingSettings
+import dev.openacam.streaming.PairingManager
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -38,6 +42,22 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 true
             }
         }
+
+        findPreference<Preference>(StreamingSettings.KEY_FORGET_PAIRED)?.apply {
+            updateForgetSummary(this)
+            setOnPreferenceClickListener {
+                PairingManager.get(requireContext()).forgetAll()
+                updateForgetSummary(this)
+                Toast.makeText(requireContext(), R.string.pref_forget_done, Toast.LENGTH_SHORT).show()
+                true
+            }
+        }
+    }
+
+    private fun updateForgetSummary(preference: Preference) {
+        val count = PairingManager.get(requireContext()).pairedCount
+        preference.summary = getString(R.string.pref_forget_summary, count)
+        preference.isEnabled = count > 0
     }
 
     private companion object {

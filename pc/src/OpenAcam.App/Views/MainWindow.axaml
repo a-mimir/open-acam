@@ -42,6 +42,25 @@
           <Button Grid.Column="1" Content="{l:Tr Device_Refresh}" Command="{Binding RefreshDevicesCommand}"
                   IsEnabled="{Binding CanEditDevice}" />
         </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBox Text="{Binding ManualAddress}" PlaceholderText="{l:Tr Address_Placeholder}" IsEnabled="{Binding CanEditDevice}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding AddAddressCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <Button Grid.Column="1" Content="{l:Tr Address_Add}" Command="{Binding AddAddressCommand}" />
+        </Grid>
+        <StackPanel IsVisible="{Binding IsPinNeeded}" Spacing="4">
+          <TextBlock Classes="label" Text="{l:Tr Pin_Label}" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox x:Name="PinBox" Text="{Binding Pin}" MaxLength="6" PlaceholderText="000000" FontSize="18">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding PairCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="1" Classes="accent" Content="{l:Tr Pin_Pair}" Command="{Binding PairCommand}" />
+          </Grid>
+        </StackPanel>
         <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Content="{Binding ConnectText}" Command="{Binding ToggleConnectionCommand}" />
 

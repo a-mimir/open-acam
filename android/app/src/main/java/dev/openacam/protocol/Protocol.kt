@@ -4,6 +4,8 @@ package dev.openacam.protocol
 object Protocol {
     const val VERSION = 1
     const val SOCKET_NAME = "openacam"
+    const val WIFI_PORT = 47800
+    const val MDNS_SERVICE_TYPE = "_openacam._tcp"
     const val HEADER_SIZE = 8
     const val MAX_PAYLOAD = 16 * 1024 * 1024
     const val PING_INTERVAL_MS = 2_000L
@@ -37,6 +39,8 @@ object ErrorCode {
     const val BUSY = "busy"
     const val UNSUPPORTED_VERSION = "unsupported_version"
     const val AUTH_FAILED = "auth_failed"
+    const val PIN_REQUIRED = "pin_required"
+    const val INVALID_PIN = "invalid_pin"
     const val INVALID_CONFIG = "invalid_config"
     const val CAMERA_ERROR = "camera_error"
     const val ENCODER_ERROR = "encoder_error"

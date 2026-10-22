@@ -23,6 +23,10 @@
   <data name="Device_Unauthorized" xml:space="preserve"><value>{0} (acepta la depuración USB en el teléfono)</value></data>
   <data name="Device_Offline" xml:space="preserve"><value>{0} (desconectado)</value></data>
   <data name="Device_NoPermissions" xml:space="preserve"><value>{0} (sin permiso USB)</value></data>
+  <data name="Address_Placeholder" xml:space="preserve"><value>Dirección IP del teléfono para WiFi (opcional)</value></data>
+  <data name="Address_Add" xml:space="preserve"><value>Agregar</value></data>
+  <data name="Pin_Label" xml:space="preserve"><value>PIN que aparece en el teléfono</value></data>
+  <data name="Pin_Pair" xml:space="preserve"><value>Emparejar</value></data>
   <data name="Connect" xml:space="preserve"><value>Conectar</value></data>
   <data name="Disconnect" xml:space="preserve"><value>Desconectar</value></data>
 
@@ -49,12 +53,13 @@
 
   <data name="Language_System" xml:space="preserve"><value>Predeterminado del sistema</value></data>
 
-  <data name="Status_AdbMissing" xml:space="preserve"><value>No se encontró adb. Instala las platform-tools de Android.</value></data>
-  <data name="Status_NoDevice" xml:space="preserve"><value>Conecta el teléfono por USB con la depuración USB activada.</value></data>
+  <data name="Status_AdbMissing" xml:space="preserve"><value>No se encontró adb: instala las platform-tools de Android para conectar por USB. Las conexiones por WiFi funcionan sin adb.</value></data>
+  <data name="Status_NoDevice" xml:space="preserve"><value>No se encontró ningún teléfono. Conéctalo por USB con la depuración USB activada, o activa las conexiones por WiFi en la configuración de la app del teléfono.</value></data>
   <data name="Status_Unauthorized" xml:space="preserve"><value>Desbloquea el teléfono y acepta el aviso "¿Permitir depuración USB?".</value></data>
   <data name="Status_Ready" xml:space="preserve"><value>Teléfono detectado. Presiona Conectar.</value></data>
+  <data name="Status_ReadyNewWifi" xml:space="preserve"><value>Teléfono detectado en la red. Presiona Conectar y escribe el PIN que aparece en el teléfono para emparejarlo.</value></data>
   <data name="Status_Connecting" xml:space="preserve"><value>Conectando con el teléfono…</value></data>
-  <data name="Status_Connected" xml:space="preserve"><value>Conectado a {0} {1}.</value></data>
+  <data name="Status_Connected" xml:space="preserve"><value>Conectado a {0} {1} por {2}.</value></data>
   <data name="Status_Starting" xml:space="preserve"><value>Iniciando la cámara…</value></data>
   <data name="Status_Streaming" xml:space="preserve"><value>Transmitiendo {0} × {1} a {2} fps ({3}).</value></data>
   <data name="Status_Stopped" xml:space="preserve"><value>Transmisión detenida.</value></data>
@@ -70,5 +75,9 @@
   <data name="Error_app_not_installed" xml:space="preserve"><value>OpenACam no está instalada en el teléfono.</value></data>
   <data name="Error_server_not_responding" xml:space="preserve"><value>La app del teléfono no respondió. Abre OpenACam en el teléfono, mantenlo desbloqueado e inténtalo de nuevo.</value></data>
   <data name="Error_connection_lost" xml:space="preserve"><value>Se perdió la conexión con el teléfono.</value></data>
+  <data name="Error_pin_required" xml:space="preserve"><value>Escribe el PIN que aparece en el teléfono para emparejarlo con este PC.</value></data>
+  <data name="Error_invalid_pin" xml:space="preserve"><value>PIN incorrecto. Escribe el PIN que muestra el teléfono ahora.</value></data>
+  <data name="Error_wifi_unreachable" xml:space="preserve"><value>El teléfono no respondió por WiFi. Revisa que el PC y el teléfono estén en la misma red y que las conexiones por WiFi estén activadas en la app del teléfono.</value></data>
+  <data name="Error_certificate_changed" xml:space="preserve"><value>El certificado de seguridad de este teléfono cambió, por ejemplo porque se reinstaló OpenACam. Presiona Conectar otra vez para emparejarlo de nuevo con su PIN.</value></data>
   <data name="Error_generic" xml:space="preserve"><value>Ocurrió un error: {0}</value></data>
 </root>

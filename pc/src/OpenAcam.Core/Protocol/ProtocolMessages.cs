@@ -8,9 +8,18 @@ public enum VideoCodec
     [JsonStringEnumMemberName("h264")] H264,
 }
 
-public sealed record HelloRequest(int ProtocolVersion, string ClientName, string? Pin = null);
+/// <summary><see cref="Pin"/> and <see cref="Token"/> are only sent over WiFi (docs/protocol.md "WiFi pairing").</summary>
+public sealed record HelloRequest(int ProtocolVersion, string ClientName, string? Pin = null, string? Token = null);
 
-public sealed record HelloAck(int ProtocolVersion, string AppVersion, string Manufacturer, string Model, int AndroidSdk);
+/// <summary><see cref="PairingToken"/> is only present right after a successful PIN pairing.</summary>
+public sealed record HelloAck(
+    int ProtocolVersion,
+    string AppVersion,
+    string Manufacturer,
+    string Model,
+    int AndroidSdk,
+    string? PhoneId = null,
+    string? PairingToken = null);
 
 public sealed record ErrorMessage(string Code, string Message);
 

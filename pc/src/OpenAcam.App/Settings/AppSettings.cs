@@ -6,19 +6,32 @@ using OpenAcam.Core.Protocol;
 namespace OpenAcam.App.Settings;
 
 /// <summary>User choices restored on the next start.</summary>
+/// <remarks>
+/// Setters rather than init: source-generated JSON assigns init-only properties in an object initializer, so
+/// a property missing from an older settings file would get default(T) instead of the default below.
+/// </remarks>
 public sealed record AppSettings
 {
-    public string Language { get; init; } = "system";
-    public string? CameraId { get; init; }
-    public int Width { get; init; } = 1280;
-    public int Height { get; init; } = 720;
-    public int Fps { get; init; } = 30;
-    public VideoCodec Codec { get; init; } = VideoCodec.Mjpeg;
-    public int JpegQuality { get; init; } = 85;
-    public int BitrateMbps { get; init; } = 10;
-    public int Rotation { get; init; }
-    public bool Mirror { get; init; }
+    public string Language { get; set; } = "system";
+    public string? CameraId { get; set; }
+    public int Width { get; set; } = 1280;
+    public int Height { get; set; } = 720;
+    public int Fps { get; set; } = 30;
+    /// <summary>MJPEG by default over USB (best quality), H.264 over WiFi (lighter).</summary>
+    public VideoCodec UsbCodec { get; set; } = VideoCodec.Mjpeg;
+    public VideoCodec WifiCodec { get; set; } = VideoCodec.H264;
+    public int JpegQuality { get; set; } = 85;
+    public int BitrateMbps { get; set; } = 10;
+    public int Rotation { get; set; }
+    public bool Mirror { get; set; }
+    public IReadOnlyList<PairedPhone> PairedPhones { get; set; } = [];
 }
+
+/// <summary>A phone paired over WiFi (docs/protocol.md "WiFi pairing").</summary>
+/// <param name="Fingerprint">SHA-256 of the phone's TLS certificate, pinned for later connections.</param>
+/// <param name="Token">Authenticates this PC to the phone; null once the phone has forgotten this PC.</param>
+/// <param name="LastAddress">Where the phone was last reached. It is listed there, and asked directly when browsing.</param>
+public sealed record PairedPhone(string PhoneId, string Name, string Fingerprint, string? Token, string? LastAddress);
 
 /// <summary>Reads and writes %APPDATA%\OpenAcam\settings.json.</summary>
 public sealed class SettingsStore

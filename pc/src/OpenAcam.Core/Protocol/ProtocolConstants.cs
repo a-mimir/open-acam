@@ -10,6 +10,12 @@ public static class ProtocolConstants
     /// <summary>Phone-side socket for USB, as an adb forward target.</summary>
     public const string AdbSocket = "localabstract:openacam";
 
+    /// <summary>Phone-side TLS port for WiFi.</summary>
+    public const int WifiPort = 47800;
+
+    /// <summary>DNS-SD service the phone advertises over mDNS while WiFi connections are allowed.</summary>
+    public const string MdnsServiceType = "_openacam._tcp.local";
+
     public static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 }
@@ -47,6 +53,8 @@ public static class ErrorCodes
     public const string Busy = "busy";
     public const string UnsupportedVersion = "unsupported_version";
     public const string AuthFailed = "auth_failed";
+    public const string PinRequired = "pin_required";
+    public const string InvalidPin = "invalid_pin";
     public const string InvalidConfig = "invalid_config";
     public const string CameraError = "camera_error";
     public const string EncoderError = "encoder_error";
@@ -56,6 +64,8 @@ public static class ErrorCodes
     public const string AppNotInstalled = "app_not_installed";
     public const string ServerNotResponding = "server_not_responding";
     public const string ConnectionLost = "connection_lost";
+    public const string WifiUnreachable = "wifi_unreachable";
+    public const string CertificateChanged = "certificate_changed";
 }
 
 public sealed class ProtocolException(string message) : Exception(message);

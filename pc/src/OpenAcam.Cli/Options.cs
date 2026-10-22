@@ -13,7 +13,11 @@ internal sealed record Options(
     int BitrateMbps,
     int JpegQuality,
     string? SnapshotPath,
-    bool VirtualCamera = false)
+    bool VirtualCamera = false,
+    string? WifiHost = null,
+    string? Pin = null,
+    string? Token = null,
+    string? Fingerprint = null)
 {
     public static Options Parse(ReadOnlySpan<string> args)
     {
@@ -37,6 +41,10 @@ internal sealed record Options(
                 "--bitrate" => options with { BitrateMbps = int.Parse(value) },
                 "--quality" => options with { JpegQuality = int.Parse(value) },
                 "--snapshot" => options with { SnapshotPath = value },
+                "--wifi" => options with { WifiHost = value },
+                "--pin" => options with { Pin = value },
+                "--token" => options with { Token = value },
+                "--fingerprint" => options with { Fingerprint = value },
                 _ => throw new ArgumentException($"Unknown option {args[i]}"),
             };
             i++;
