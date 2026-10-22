@@ -32,6 +32,8 @@ data class CameraInfo(
     val modes: List<CameraMode>,
     val highSpeedModes: List<HighSpeedMode>,
     val supportsContinuousVideoFocus: Boolean,
+    val controls: ControlCapabilities = ControlCapabilities(),
+    val zoomMethod: ZoomMethod = ZoomMethod(),
 )
 
 /** What the phone can stream, read once when the server starts. */

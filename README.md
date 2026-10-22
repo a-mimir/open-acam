@@ -22,7 +22,7 @@ Use an Android phone (Android 10+) as a webcam for Windows 11, over USB or WiFi.
 - [x] 1. USB streaming + PC viewer
 - [x] 2. Windows 11 virtual camera
 - [x] 3. WiFi with discovery and PIN pairing
-- [ ] 4. Remote camera controls
+- [x] 4. Remote camera controls
 - [ ] 5. Audio
 - [ ] 6. Installer and release
 

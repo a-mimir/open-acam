@@ -88,4 +88,38 @@
   <data name="Error_wifi_unreachable" xml:space="preserve"><value>The phone did not answer over WiFi. Check that the PC and the phone are on the same network and that WiFi connections are on in the phone app.</value></data>
   <data name="Error_certificate_changed" xml:space="preserve"><value>The security certificate of this phone changed, for example because OpenACam was reinstalled on it. Press Connect again to pair it again with its PIN.</value></data>
   <data name="Error_generic" xml:space="preserve"><value>Something went wrong: {0}</value></data>
+  <data name="Section_Controls" xml:space="preserve"><value>Camera controls</value></data>
+  <data name="Controls_Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Controls_LimitedNote" xml:space="preserve"><value>At this frame rate the phone only allows exposure, locks and zoom.</value></data>
+  <data name="Controls_Exposure" xml:space="preserve"><value>Exposure: {0:+0.0;-0.0;0} EV</value></data>
+  <data name="Controls_AeLock" xml:space="preserve"><value>Lock exposure</value></data>
+  <data name="Controls_ManualExposure" xml:space="preserve"><value>Manual exposure</value></data>
+  <data name="Controls_Iso" xml:space="preserve"><value>ISO</value></data>
+  <data name="Controls_Shutter" xml:space="preserve"><value>Shutter speed</value></data>
+  <data name="Controls_Measured" xml:space="preserve"><value>Measured by the camera: ISO {0} · 1/{1} s</value></data>
+  <data name="Controls_WhiteBalance" xml:space="preserve"><value>White balance</value></data>
+  <data name="Controls_AwbLock" xml:space="preserve"><value>Lock white balance</value></data>
+  <data name="Controls_ManualFocus" xml:space="preserve"><value>Manual focus</value></data>
+  <data name="Controls_Focus" xml:space="preserve"><value>Focus distance: {0}</value></data>
+  <data name="Focus_Infinity" xml:space="preserve"><value>infinity</value></data>
+  <data name="Controls_Antibanding" xml:space="preserve"><value>Anti-flicker (mains frequency)</value></data>
+  <data name="Controls_Stabilization" xml:space="preserve"><value>Stabilization</value></data>
+  <data name="Controls_Torch" xml:space="preserve"><value>Flashlight</value></data>
+  <data name="Awb_auto" xml:space="preserve"><value>Automatic</value></data>
+  <data name="Awb_incandescent" xml:space="preserve"><value>Incandescent</value></data>
+  <data name="Awb_fluorescent" xml:space="preserve"><value>Fluorescent</value></data>
+  <data name="Awb_warm-fluorescent" xml:space="preserve"><value>Warm fluorescent</value></data>
+  <data name="Awb_daylight" xml:space="preserve"><value>Daylight</value></data>
+  <data name="Awb_cloudy-daylight" xml:space="preserve"><value>Cloudy</value></data>
+  <data name="Awb_twilight" xml:space="preserve"><value>Twilight</value></data>
+  <data name="Awb_shade" xml:space="preserve"><value>Shade</value></data>
+  <data name="Antibanding_auto" xml:space="preserve"><value>Automatic</value></data>
+  <data name="Antibanding_off" xml:space="preserve"><value>Off</value></data>
+  <data name="Controls_Zoom" xml:space="preserve"><value>Zoom: {0:0.0}×</value><comment>invariant</comment></data>
+  <data name="Focus_Centimeters" xml:space="preserve"><value>{0} cm</value><comment>invariant</comment></data>
+  <data name="Focus_Meters" xml:space="preserve"><value>{0:0.0} m</value><comment>invariant</comment></data>
+  <data name="Iso_Value" xml:space="preserve"><value>{0}</value><comment>invariant</comment></data>
+  <data name="Shutter_Value" xml:space="preserve"><value>1/{0} s</value><comment>invariant</comment></data>
+  <data name="Antibanding_50hz" xml:space="preserve"><value>50 Hz</value><comment>invariant</comment></data>
+  <data name="Antibanding_60hz" xml:space="preserve"><value>60 Hz</value><comment>invariant</comment></data>
 </root>

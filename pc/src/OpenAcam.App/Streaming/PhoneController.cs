@@ -28,6 +28,7 @@ public sealed class PhoneController : IAsyncDisposable
         connection.VideoConfigReceived += receiver.Configure;
         connection.FrameReceived += receiver.Enqueue;
         connection.ErrorReceived += error => StreamFailed?.Invoke(error);
+        connection.ControlsReceived += state => ControlsReceived?.Invoke(state);
         connection.Disconnected += reason => Disconnected?.Invoke(reason);
     }
 
@@ -44,6 +45,9 @@ public sealed class PhoneController : IAsyncDisposable
 
     /// <summary>The phone reported a failure of the running stream.</summary>
     public event Action<PhoneException>? StreamFailed;
+
+    /// <summary>The camera controls of the running stream, after each start and each change.</summary>
+    public event Action<ControlsState>? ControlsReceived;
 
     public event Action<Exception?>? Disconnected;
 
@@ -67,6 +71,9 @@ public sealed class PhoneController : IAsyncDisposable
         link.Connection.StartStreamAsync(request, cancellationToken);
 
     public Task StopAsync(CancellationToken cancellationToken) => link.Connection.StopStreamAsync(cancellationToken);
+
+    public Task SetControlsAsync(CameraControls changes, CancellationToken cancellationToken) =>
+        link.Connection.SetControlsAsync(changes, cancellationToken);
 
     public async ValueTask DisposeAsync()
     {

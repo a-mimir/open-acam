@@ -44,9 +44,10 @@ All integers are big-endian. Every message has an 8-byte header followed by the 
 | `0x06` | `START_STREAM` | PC → phone | see below |
 | `0x07` | `STOP_STREAM` | PC → phone | `{}` |
 | `0x08` | `STREAM_STARTED` | phone → PC | the effective configuration (same shape as `START_STREAM`) |
-| `0x09` | `SET_CONTROLS` | PC → phone | phase 4 |
+| `0x09` | `SET_CONTROLS` | PC → phone | the camera controls to change, see [Camera controls](#camera-controls) |
 | `0x0A` | `PING` | both | `{"t":<sender monotonic ms>}` |
 | `0x0B` | `PONG` | both | echoes the `PING` payload |
+| `0x0C` | `CONTROLS_STATE` | phone → PC | available controls and their current values, see [Camera controls](#camera-controls) |
 
 `ERROR.code` values: `busy`, `unsupported_version`, `auth_failed`, `pin_required`, `invalid_pin`, `invalid_config`, `camera_error`, `encoder_error`, `internal`. `message` is English, for logs only; the PC maps `code` to a localized text.
 
@@ -85,11 +86,13 @@ All integers are big-endian. Every message has an 8-byte header followed by the 
   "codec": "mjpeg",
   "jpegQuality": 90,
   "bitrate": 12000000,
-  "keyframeIntervalMs": 1000
+  "keyframeIntervalMs": 1000,
+  "controls": { "zoom": 1.5, "awbMode": "daylight" }
 }
 ```
 
 - `jpegQuality` applies to `mjpeg`, `bitrate` and `keyframeIntervalMs` to `h264`.
+- `controls` is optional, with the shape of `SET_CONTROLS`: it is applied from the first frame.
 - The phone may adjust values it cannot honor; `STREAM_STARTED` reports what is actually used.
 - Sending `START_STREAM` while streaming reconfigures the stream.
 
@@ -122,8 +125,60 @@ Frame data:
 1. The PC connects and sends `HELLO`.
 2. The phone answers `HELLO_ACK`, or `ERROR` and closes (`unsupported_version`, `auth_failed`, `busy`).
 3. The PC sends `GET_CAPABILITIES` and receives `CAPABILITIES`.
-4. The PC sends `START_STREAM`. The phone answers `STREAM_STARTED`, then `VIDEO_CONFIG`, then `VIDEO_FRAME` messages. For H.264 the first frame is `CODEC_CONFIG`, followed by a keyframe.
+4. The PC sends `START_STREAM`. The phone answers `STREAM_STARTED`, then `VIDEO_CONFIG`, then `CONTROLS_STATE`, then `VIDEO_FRAME` messages. For H.264 the first frame is `CODEC_CONFIG`, followed by a keyframe.
 5. Both sides send `PING` every 2 s. A peer that receives nothing for 10 s closes the connection.
+
+## Camera controls
+
+Controls belong to the running stream: every `START_STREAM` starts from the defaults below, plus its optional `controls`. `SET_CONTROLS` changes them while streaming. Both carry only the fields to change; the others keep their values.
+
+```json
+{ "exposureMode": "manual", "iso": 400, "exposureTimeNs": 10000000, "zoom": 2.0 }
+```
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `exposureCompensation` | integer steps | `0` | Auto-exposure bias, in steps of `available.exposureCompensation.step` EV. |
+| `aeLock` | boolean | `false` | Freezes auto exposure. |
+| `exposureMode` | `auto`, `manual` | `auto` | `manual` turns auto exposure off and uses `iso` and `exposureTimeNs`. Switching to `manual` without them starts from the last measured values. |
+| `iso` | integer | - | Sensor sensitivity in manual exposure. |
+| `exposureTimeNs` | integer | - | Exposure time in manual exposure, at most one frame duration. |
+| `awbMode` | `auto`, `incandescent`, `fluorescent`, `warm-fluorescent`, `daylight`, `cloudy-daylight`, `twilight`, `shade` | `auto` | White balance preset. |
+| `awbLock` | boolean | `false` | Freezes auto white balance. |
+| `focusMode` | `auto`, `manual` | `auto` | `auto` is continuous video autofocus. `manual` uses `focusDistance`; switching without it starts from the last measured distance. |
+| `focusDistance` | number | - | Diopters (1 / meters): `0` is infinity, larger is closer, up to `available.focusDistance.max`. |
+| `zoom` | number | `1.0` | Zoom factor within `available.zoom`. |
+| `torch` | boolean | `false` | Flashlight on. |
+| `antibanding` | `auto`, `50hz`, `60hz`, `off` | `auto` | Avoids flicker under mains lighting. |
+| `stabilization` | boolean | `false` | Electronic video stabilization (crops the image). |
+
+The phone answers every `SET_CONTROLS`, and every `START_STREAM` after `VIDEO_CONFIG`, with `CONTROLS_STATE`. Without a running stream `SET_CONTROLS` gets `ERROR invalid_config`.
+
+```json
+{
+  "available": {
+    "exposureCompensation": { "min": -8, "max": 8, "step": 0.5 },
+    "aeLock": true,
+    "manualExposure": { "isoMin": 50, "isoMax": 3200, "exposureTimeMinNs": 100000, "exposureTimeMaxNs": 33333333 },
+    "awbModes": ["auto", "incandescent", "fluorescent", "daylight", "cloudy-daylight"],
+    "awbLock": true,
+    "focusDistance": { "max": 14.0 },
+    "zoom": { "min": 1.0, "max": 6.0 },
+    "torch": true,
+    "antibandingModes": ["auto", "50hz", "60hz"],
+    "stabilization": true
+  },
+  "values": {
+    "exposureCompensation": 0, "aeLock": false, "exposureMode": "auto", "awbMode": "auto", "awbLock": false,
+    "focusMode": "auto", "zoom": 1.0, "torch": false, "antibanding": "auto", "stabilization": false
+  },
+  "measured": { "iso": 400, "exposureTimeNs": 16666666, "focusDistance": 2.5 }
+}
+```
+
+- `available` lists what this camera and stream allow; a missing field (or `false`) means the control cannot be used. Constrained high-speed streams (H.264 above 30 fps on the reference phone) only allow `exposureCompensation`, `aeLock`, `awbLock` and `zoom`.
+- `values` are the effective values: requests the camera cannot honor are clamped or ignored. `iso`, `exposureTimeNs` and `focusDistance` appear once they are set.
+- `measured` holds the latest values reported by the camera (what auto exposure and autofocus chose). It is absent before the first frame.
 
 ## WiFi pairing
 

@@ -57,6 +57,7 @@ class CameraCatalogReader(context: Context) {
             highSpeedModes = highSpeed,
         )
         val afModes = c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: IntArray(0)
+        val (controls, zoomMethod) = readControlCapabilities(c)
         return CameraInfo(
             id = id,
             facing = when (c.get(CameraCharacteristics.LENS_FACING)) {
@@ -69,6 +70,8 @@ class CameraCatalogReader(context: Context) {
             modes = modes,
             highSpeedModes = highSpeed,
             supportsContinuousVideoFocus = CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO in afModes,
+            controls = controls,
+            zoomMethod = zoomMethod,
         )
     }
 

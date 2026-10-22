@@ -117,3 +117,37 @@ public sealed class LanguageItem(AppLanguage language) : LocalizedItem
         _ => localizer["Language_System"],
     };
 }
+
+/// <summary>A white balance preset, by protocol name (docs/protocol.md "Camera controls").</summary>
+public sealed class AwbItem(string mode) : LocalizedItem
+{
+    public string Mode { get; } = mode;
+
+    protected override string Describe(Localizer localizer) =>
+        localizer.Contains($"Awb_{Mode}") ? localizer[$"Awb_{Mode}"] : Mode;
+}
+
+public sealed class AntibandingItem(string mode) : LocalizedItem
+{
+    public string Mode { get; } = mode;
+
+    protected override string Describe(Localizer localizer) =>
+        localizer.Contains($"Antibanding_{Mode}") ? localizer[$"Antibanding_{Mode}"] : Mode;
+}
+
+public sealed class IsoItem(int iso) : LocalizedItem
+{
+    public int Iso { get; } = iso;
+
+    protected override string Describe(Localizer localizer) => localizer.Format("Iso_Value", Iso);
+}
+
+/// <summary>A shutter speed of 1/<see cref="Denominator"/> s.</summary>
+public sealed class ShutterItem(int denominator) : LocalizedItem
+{
+    public int Denominator { get; } = denominator;
+
+    public long ExposureTimeNs => 1_000_000_000L / Denominator;
+
+    protected override string Describe(Localizer localizer) => localizer.Format("Shutter_Value", Denominator);
+}

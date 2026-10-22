@@ -6,6 +6,8 @@ import android.os.SystemClock
 import android.util.Log
 import dev.openacam.BuildConfig
 import dev.openacam.camera.CameraCatalog
+import dev.openacam.camera.CameraControls
+import dev.openacam.camera.ControlCapabilities
 import dev.openacam.camera.StreamPlanner
 import dev.openacam.protocol.ErrorCode
 import dev.openacam.protocol.Hello
@@ -56,6 +58,9 @@ class ClientSession(
 
     @Volatile private var lastReceivedMs = SystemClock.elapsedRealtime()
     @Volatile private var clientName: String? = null
+    @Volatile private var controls = CameraControls()
+    /** Controls the running stream honors; null while not streaming. */
+    @Volatile private var streamControls: ControlCapabilities? = null
 
     val transport: Transport get() = connection.transport
 
@@ -156,10 +161,12 @@ class ClientSession(
                 outbox.sendControl(Message.json(MessageType.CAPABILITIES, catalog.toCapabilitiesJson()))
             MessageType.START_STREAM -> startStream(message, name)
             MessageType.STOP_STREAM -> {
+                streamControls = null
                 outbox.disableVideo()
                 pipeline.stop()
                 onStatus(StreamingStatus.Connected(name, transport))
             }
+            MessageType.SET_CONTROLS -> setControls(message)
             MessageType.REQUEST_KEYFRAME -> pipeline.requestKeyframe()
             MessageType.PING -> outbox.sendControl(Message(MessageType.PONG, 0, message.payload))
             // PONG only refreshes lastReceivedMs; unknown types are ignored for forward compatibility.
@@ -205,17 +212,21 @@ class ClientSession(
     }
 
     private suspend fun startStream(message: Message, name: String) {
+        val json = message.json()
         val plan = try {
-            StreamPlanner.plan(StreamConfig.parse(message.json()), catalog)
+            StreamPlanner.plan(StreamConfig.parse(json), catalog)
         } catch (e: InvalidConfigException) {
             sendError(ErrorCode.INVALID_CONFIG, e.message.orEmpty())
             return
         }
         val config = plan.config
+        val available = plan.camera.controls.forStream(plan.sessionKind, config.fps)
+        val initial = CameraControls().update(json.optJSONObject("controls") ?: JSONObject(), available, measured = null)
+        streamControls = null
         // Frames produced before STREAM_STARTED and VIDEO_CONFIG are queued must not reach the PC.
         outbox.disableVideo()
         try {
-            pipeline.start(plan)
+            pipeline.start(plan, initial, available)
         } catch (e: PipelineException) {
             sendError(e.code, e.message.orEmpty())
             onStatus(StreamingStatus.Connected(name, transport))
@@ -229,14 +240,41 @@ class ClientSession(
             .put("fps", config.fps)
             .put("rotation", 0)
         outbox.sendControl(Message.json(MessageType.VIDEO_CONFIG, videoConfig))
+        controls = initial
+        streamControls = available
+        sendControlsState()
         outbox.enableVideo(interFrameCodec = config.codec == VideoCodec.H264)
         pipeline.requestKeyframe()
         Log.i(TAG, "Streaming ${config.toJson()} (${plan.sessionKind}, range ${plan.fpsRange}, cap ${plan.encoderFpsCap})")
         onStatus(StreamingStatus.Streaming(name, config, transport))
     }
 
+    private suspend fun setControls(message: Message) {
+        val available = streamControls
+        if (available == null) {
+            sendError(ErrorCode.INVALID_CONFIG, "No stream is running")
+            return
+        }
+        val updated = controls.update(message.json(), available, pipeline.measured)
+        if (pipeline.setControls(updated, available)) {
+            controls = updated
+            Log.i(TAG, "Controls ${updated.toJson()}")
+        }
+        sendControlsState()
+    }
+
+    private fun sendControlsState() {
+        val available = streamControls ?: return
+        val state = JSONObject()
+            .put("available", available.toJson())
+            .put("values", controls.toJson())
+        pipeline.measured?.let { state.put("measured", it.toJson()) }
+        outbox.sendControl(Message.json(MessageType.CONTROLS_STATE, state))
+    }
+
     private fun onPipelineFailure(code: String, message: String) {
         Log.w(TAG, "Stream failed: $message")
+        streamControls = null
         sendError(code, message)
         scope.launch {
             outbox.disableVideo()

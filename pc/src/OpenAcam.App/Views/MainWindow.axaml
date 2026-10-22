@@ -117,6 +117,92 @@
         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Content="{Binding StreamText}" Command="{Binding ToggleStreamCommand}" />
 
+        <!-- Camera controls -->
+        <StackPanel IsVisible="{Binding Controls.IsAvailable}" Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="section" Text="{l:Tr Section_Controls}" />
+            <Button Grid.Column="1" VerticalAlignment="Bottom" Content="{l:Tr Controls_Reset}"
+                    Command="{Binding Controls.ResetCommand}" />
+          </Grid>
+          <TextBlock Classes="label" Text="{l:Tr Controls_LimitedNote}" TextWrapping="Wrap" FontSize="12"
+                     IsVisible="{Binding Controls.IsLimited}" />
+
+          <StackPanel IsVisible="{Binding Controls.HasExposureCompensation}" Spacing="2">
+            <TextBlock Classes="label" Text="{Binding Controls.ExposureText}" />
+            <Slider Minimum="{Binding Controls.ExposureMin}" Maximum="{Binding Controls.ExposureMax}" TickFrequency="1"
+                    IsSnapToTickEnabled="True" Value="{Binding Controls.ExposureCompensation}"
+                    IsEnabled="{Binding !Controls.ManualExposure}" />
+          </StackPanel>
+          <WrapPanel>
+            <CheckBox Content="{l:Tr Controls_AeLock}" IsChecked="{Binding Controls.AeLock}" Margin="0,0,16,0"
+                      IsVisible="{Binding Controls.HasAeLock}" IsEnabled="{Binding !Controls.ManualExposure}" />
+            <CheckBox Content="{l:Tr Controls_ManualExposure}" IsChecked="{Binding Controls.ManualExposure}"
+                      IsVisible="{Binding Controls.HasManualExposure}" />
+          </WrapPanel>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4"
+                IsVisible="{Binding Controls.ManualExposure}">
+            <TextBlock Classes="label" Text="{l:Tr Controls_Iso}" />
+            <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr Controls_Shutter}" />
+            <ComboBox Grid.Row="1" ItemsSource="{Binding Controls.IsoValues}" SelectedItem="{Binding Controls.SelectedIso}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:IsoItem">
+                  <TextBlock Text="{Binding Display}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Controls.ShutterValues}"
+                      SelectedItem="{Binding Controls.SelectedShutter}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ShutterItem">
+                  <TextBlock Text="{Binding Display}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+          <TextBlock Classes="label" FontSize="12" Text="{Binding Controls.MeasuredText}" />
+
+          <StackPanel IsVisible="{Binding Controls.HasWhiteBalance}" Spacing="2">
+            <TextBlock Classes="label" Text="{l:Tr Controls_WhiteBalance}" />
+            <ComboBox ItemsSource="{Binding Controls.AwbModes}" SelectedItem="{Binding Controls.SelectedAwb}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:AwbItem">
+                  <TextBlock Text="{Binding Display}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <CheckBox Content="{l:Tr Controls_AwbLock}" IsChecked="{Binding Controls.AwbLock}" IsVisible="{Binding Controls.HasAwbLock}" />
+
+          <CheckBox Content="{l:Tr Controls_ManualFocus}" IsChecked="{Binding Controls.ManualFocus}"
+                    IsVisible="{Binding Controls.HasManualFocus}" />
+          <StackPanel IsVisible="{Binding Controls.ManualFocus}" Spacing="2">
+            <TextBlock Classes="label" Text="{Binding Controls.FocusText}" />
+            <Slider Minimum="0" Maximum="{Binding Controls.FocusMax}" Value="{Binding Controls.FocusDistance}" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding Controls.HasZoom}" Spacing="2">
+            <TextBlock Classes="label" Text="{Binding Controls.ZoomText}" />
+            <Slider Minimum="{Binding Controls.ZoomMin}" Maximum="{Binding Controls.ZoomMax}" TickFrequency="0.1"
+                    IsSnapToTickEnabled="True" Value="{Binding Controls.Zoom}" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding Controls.HasAntibanding}" Spacing="2">
+            <TextBlock Classes="label" Text="{l:Tr Controls_Antibanding}" />
+            <ComboBox ItemsSource="{Binding Controls.AntibandingModes}" SelectedItem="{Binding Controls.SelectedAntibanding}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:AntibandingItem">
+                  <TextBlock Text="{Binding Display}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <WrapPanel>
+            <CheckBox Content="{l:Tr Controls_Stabilization}" IsChecked="{Binding Controls.Stabilization}" Margin="0,0,16,0"
+                      IsVisible="{Binding Controls.HasStabilization}" />
+            <CheckBox Content="{l:Tr Controls_Torch}" IsChecked="{Binding Controls.Torch}" IsVisible="{Binding Controls.HasTorch}" />
+          </WrapPanel>
+        </StackPanel>
+
         <!-- Preview -->
         <TextBlock Classes="section" Text="{l:Tr Section_Preview}" />
         <StackPanel Orientation="Horizontal" Spacing="8">

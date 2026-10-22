@@ -38,4 +38,6 @@ public static class ProtocolJson
 [JsonSerializable(typeof(Capabilities))]
 [JsonSerializable(typeof(StreamConfig))]
 [JsonSerializable(typeof(VideoConfig))]
+[JsonSerializable(typeof(CameraControls))]
+[JsonSerializable(typeof(ControlsState))]
 internal sealed partial class ProtocolJsonContext : JsonSerializerContext;

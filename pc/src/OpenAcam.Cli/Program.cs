@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Runtime.Versioning;
 using OpenAcam.Cli;
 using OpenAcam.Core.Adb;
@@ -26,6 +27,8 @@ const string Usage = """
           --wifi connects over TLS; the first time pass the PIN shown on the phone, later the printed
           token and fingerprint.
           --vcam also registers the "OpenACam" virtual camera and feeds it while streaming.
+          --controls JSON applies camera controls from the first frame, e.g. '{"zoom":2,"awbMode":"daylight"}'.
+          --set JSON (repeatable) sends SET_CONTROLS every 2 s; with --snapshot, a frame is saved before each.
       openacam-cli vcam-snapshot [--size WxH] [--fps N] [--seconds N] [--snapshot FILE.bmp]
           Reads the "OpenACam" virtual camera like a camera app does and reports its frame rate.
     """;
@@ -211,9 +214,11 @@ static async Task<int> StreamAsync(IPhoneLink phoneLink, Options options, Cancel
     connection.VideoConfigReceived += receiver.Configure;
     connection.FrameReceived += receiver.Enqueue;
     connection.ErrorReceived += e => Console.Error.WriteLine($"Phone error {e.Code}: {e.Message}");
+    connection.ControlsReceived += state => Console.WriteLine($"Controls: {Encoding.UTF8.GetString(ProtocolJson.Serialize(state))}");
 
     var request = new StreamConfig(options.CameraId, options.Width, options.Height, options.Fps, options.Codec,
-        options.JpegQuality, options.BitrateMbps * 1_000_000);
+        options.JpegQuality, options.BitrateMbps * 1_000_000, Controls: ParseControls(options.Controls));
+    var controlSets = options.ControlSets ?? [];
     var effective = await connection.StartStreamAsync(request, cancellationToken);
     Console.WriteLine($"Streaming {effective.Width}x{effective.Height} @ {effective.Fps} fps {effective.Codec} from camera {effective.CameraId}");
 
@@ -221,6 +226,18 @@ static async Task<int> StreamAsync(IPhoneLink phoneLink, Options options, Cancel
     for (int second = 1; second <= options.Seconds; second++)
     {
         await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+        if (second % 2 == 0 && second / 2 - 1 < controlSets.Count)
+        {
+            var index = second / 2 - 1;
+            if (options.SnapshotPath is { } before)
+            {
+                var snapshot = Path.ChangeExtension(before, null) + $"-{index}.bmp";
+                lock (frameLock) if (lastFrame is not null) BmpWriter.Write(snapshot, lastFrame);
+                Console.WriteLine($"Saved {Path.GetFullPath(snapshot)}");
+            }
+            Console.WriteLine($"Set controls {controlSets[index]}");
+            await connection.SetControlsAsync(ParseControls(controlSets[index])!, cancellationToken);
+        }
         var stats = receiver.Statistics.TakeSnapshot();
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"[{second,2}s] received {stats.ReceivedFps,5:F1} fps  decoded {stats.DecodedFps,5:F1} fps  " +
@@ -240,6 +257,9 @@ static async Task<int> StreamAsync(IPhoneLink phoneLink, Options options, Cancel
     lock (frameLock) lastFrame?.Dispose();
     return 0;
 }
+
+static CameraControls? ParseControls(string? json) =>
+    json is null ? null : ProtocolJson.Deserialize<CameraControls>(Encoding.UTF8.GetBytes(json));
 
 static int Fail(string message)
 {

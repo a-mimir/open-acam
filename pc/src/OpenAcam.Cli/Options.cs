@@ -17,7 +17,9 @@ internal sealed record Options(
     string? WifiHost = null,
     string? Pin = null,
     string? Token = null,
-    string? Fingerprint = null)
+    string? Fingerprint = null,
+    string? Controls = null,
+    IReadOnlyList<string>? ControlSets = null)
 {
     public static Options Parse(ReadOnlySpan<string> args)
     {
@@ -45,6 +47,8 @@ internal sealed record Options(
                 "--pin" => options with { Pin = value },
                 "--token" => options with { Token = value },
                 "--fingerprint" => options with { Fingerprint = value },
+                "--controls" => options with { Controls = value },
+                "--set" => options with { ControlSets = [.. options.ControlSets ?? [], value] },
                 _ => throw new ArgumentException($"Unknown option {args[i]}"),
             };
             i++;

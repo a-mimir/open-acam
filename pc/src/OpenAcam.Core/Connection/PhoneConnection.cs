@@ -36,6 +36,9 @@ public sealed class PhoneConnection : IAsyncDisposable
 
     public event Action<EncodedVideoFrame>? FrameReceived;
 
+    /// <summary>The phone's answer to <see cref="SetControlsAsync"/> and to every stream start.</summary>
+    public event Action<ControlsState>? ControlsReceived;
+
     /// <summary>Errors not tied to a request, such as the camera failing mid-stream.</summary>
     public event Action<PhoneException>? ErrorReceived;
 
@@ -103,6 +106,10 @@ public sealed class PhoneConnection : IAsyncDisposable
 
     public Task RequestKeyframeAsync(CancellationToken cancellationToken) =>
         SendAsync(Message.Empty(MessageType.RequestKeyframe), cancellationToken);
+
+    /// <summary>Changes the fields set in <paramref name="changes"/>; the phone answers with <see cref="ControlsReceived"/>.</summary>
+    public Task SetControlsAsync(CameraControls changes, CancellationToken cancellationToken) =>
+        SendAsync(Message.Json(MessageType.SetControls, changes), cancellationToken);
 
     public async ValueTask DisposeAsync()
     {
@@ -174,6 +181,9 @@ public sealed class PhoneConnection : IAsyncDisposable
                 break;
             case MessageType.VideoConfig:
                 VideoConfigReceived?.Invoke(message.ReadJson<VideoConfig>());
+                break;
+            case MessageType.ControlsState:
+                ControlsReceived?.Invoke(message.ReadJson<ControlsState>());
                 break;
             case MessageType.Capabilities:
                 TakePending(ref pendingCapabilities)?.TrySetResult(message.ReadJson<Capabilities>());

@@ -80,4 +80,31 @@
   <data name="Error_wifi_unreachable" xml:space="preserve"><value>El teléfono no respondió por WiFi. Revisa que el PC y el teléfono estén en la misma red y que las conexiones por WiFi estén activadas en la app del teléfono.</value></data>
   <data name="Error_certificate_changed" xml:space="preserve"><value>El certificado de seguridad de este teléfono cambió, por ejemplo porque se reinstaló OpenACam. Presiona Conectar otra vez para emparejarlo de nuevo con su PIN.</value></data>
   <data name="Error_generic" xml:space="preserve"><value>Ocurrió un error: {0}</value></data>
+  <data name="Section_Controls" xml:space="preserve"><value>Controles de cámara</value></data>
+  <data name="Controls_Reset" xml:space="preserve"><value>Restablecer</value></data>
+  <data name="Controls_LimitedNote" xml:space="preserve"><value>Con esta frecuencia de cuadros el teléfono solo permite exposición, bloqueos y zoom.</value></data>
+  <data name="Controls_Exposure" xml:space="preserve"><value>Exposición: {0:+0.0;-0.0;0} EV</value></data>
+  <data name="Controls_AeLock" xml:space="preserve"><value>Bloquear exposición</value></data>
+  <data name="Controls_ManualExposure" xml:space="preserve"><value>Exposición manual</value></data>
+  <data name="Controls_Iso" xml:space="preserve"><value>ISO</value></data>
+  <data name="Controls_Shutter" xml:space="preserve"><value>Velocidad de obturación</value></data>
+  <data name="Controls_Measured" xml:space="preserve"><value>Medido por la cámara: ISO {0} · 1/{1} s</value></data>
+  <data name="Controls_WhiteBalance" xml:space="preserve"><value>Balance de blancos</value></data>
+  <data name="Controls_AwbLock" xml:space="preserve"><value>Bloquear balance de blancos</value></data>
+  <data name="Controls_ManualFocus" xml:space="preserve"><value>Enfoque manual</value></data>
+  <data name="Controls_Focus" xml:space="preserve"><value>Distancia de enfoque: {0}</value></data>
+  <data name="Focus_Infinity" xml:space="preserve"><value>infinito</value></data>
+  <data name="Controls_Antibanding" xml:space="preserve"><value>Antiparpadeo (frecuencia de la red eléctrica)</value></data>
+  <data name="Controls_Stabilization" xml:space="preserve"><value>Estabilización</value></data>
+  <data name="Controls_Torch" xml:space="preserve"><value>Linterna</value></data>
+  <data name="Awb_auto" xml:space="preserve"><value>Automático</value></data>
+  <data name="Awb_incandescent" xml:space="preserve"><value>Incandescente</value></data>
+  <data name="Awb_fluorescent" xml:space="preserve"><value>Fluorescente</value></data>
+  <data name="Awb_warm-fluorescent" xml:space="preserve"><value>Fluorescente cálido</value></data>
+  <data name="Awb_daylight" xml:space="preserve"><value>Luz de día</value></data>
+  <data name="Awb_cloudy-daylight" xml:space="preserve"><value>Nublado</value></data>
+  <data name="Awb_twilight" xml:space="preserve"><value>Atardecer</value></data>
+  <data name="Awb_shade" xml:space="preserve"><value>Sombra</value></data>
+  <data name="Antibanding_auto" xml:space="preserve"><value>Automático</value></data>
+  <data name="Antibanding_off" xml:space="preserve"><value>Apagado</value></data>
 </root>

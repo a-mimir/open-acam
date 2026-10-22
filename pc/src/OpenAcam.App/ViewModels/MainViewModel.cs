@@ -35,6 +35,8 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     private readonly VirtualCameraService virtualCamera = new();
     private AppSettings settings;
     private PhoneController? controller;
+    /// <summary><see cref="AppSettings.ControlsKey"/> of the running stream.</summary>
+    private string? controlsKey;
     private Func<string> status;
     /// <summary>True while the status only describes the device list, so polling may replace it.</summary>
     private bool statusIsDeviceHint = true;
@@ -71,6 +73,8 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         Pin = "";
         ManualAddress = "";
         localizer.LanguageChanged += OnLanguageChanged;
+
+        Controls.Confirmed += SaveControls;
 
         virtualCamera.Rotation = Rotation;
         virtualCamera.Mirror = Mirror;
@@ -119,6 +123,8 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     public IReadOnlyList<CodecItem> Codecs { get; }
 
     public IReadOnlyList<LanguageItem> Languages { get; }
+
+    public CameraControlsViewModel Controls { get; } = new();
 
     [ObservableProperty]
     public partial DeviceItem? SelectedDevice { get; set; }
@@ -470,6 +476,10 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
                 else frame.Dispose();
             };
             connected.StreamFailed += error => Dispatcher.UIThread.Post(() => OnStreamFailed(connected, error));
+            connected.ControlsReceived += state => Dispatcher.UIThread.Post(() =>
+            {
+                if (controller == connected) Controls.Apply(state);
+            });
             connected.Disconnected += reason =>
             {
                 Trace.TraceInformation($"Phone disconnected: {reason?.Message}");
@@ -546,6 +556,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         controller = null;
         restartTimer.Stop();
         statsTimer.Stop();
+        Controls.Detach();
         IsStreaming = false;
         IsConnected = false;
         StatsText = "";
@@ -573,6 +584,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         if (controller != source) return;
         IsStreaming = false;
         statsTimer.Stop();
+        Controls.Detach();
         StatsText = "";
         PreviewCleared?.Invoke();
         SetError(error);
@@ -583,6 +595,11 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         if (controller is not { } current || BuildRequest() is not { } request) return;
         statusIsDeviceHint = false;
         SetStatus(() => localizer["Status_Starting"]);
+        var phone = current.Phone;
+        controlsKey = AppSettings.ControlsKey(phone.PhoneId ?? $"{phone.Manufacturer} {phone.Model}", request.CameraId);
+        request = request with { Controls = settings.Controls.GetValueOrDefault(controlsKey) };
+        // Attached before the start: the phone sends the controls right after STREAM_STARTED.
+        Controls.Attach(changes => current.SetControlsAsync(changes, CancellationToken.None));
         try
         {
             var effective = await current.StartAsync(request, CancellationToken.None);
@@ -597,6 +614,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         catch (Exception e) when (e is not OperationCanceledException)
         {
             IsStreaming = false;
+            Controls.Detach();
             SetError(e);
         }
     }
@@ -606,6 +624,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         if (controller is not { } current) return;
         restartTimer.Stop();
         statsTimer.Stop();
+        Controls.Detach();
         IsStreaming = false;
         StatsText = "";
         PreviewCleared?.Invoke();
@@ -742,6 +761,17 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     private static bool TryParseAddress(string text, out IPAddress address) =>
         IPAddress.TryParse(text.Trim(), out address!) && address.AddressFamily == AddressFamily.InterNetwork;
 
+    /// <summary>Remembers what the user chose for this phone and camera, for the next stream.</summary>
+    private void SaveControls(CameraControls confirmed)
+    {
+        if (controlsKey is not { } key) return;
+        var stored = settings.Controls.GetValueOrDefault(key) ?? new CameraControls();
+        var updated = stored.With(confirmed);
+        if (updated == stored) return;
+        settings = settings with { Controls = new Dictionary<string, CameraControls>(settings.Controls) { [key] = updated } };
+        settingsStore.Save(settings);
+    }
+
     private void SetStatus(Func<string> text)
     {
         status = text;
@@ -771,6 +801,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         foreach (var item in FrameRates) item.Refresh();
         foreach (var item in Codecs) item.Refresh();
         foreach (var item in Languages) item.Refresh();
+        Controls.RefreshTexts();
         OnPropertyChanged(nameof(ConnectText));
         OnPropertyChanged(nameof(StreamText));
         OnPropertyChanged(nameof(QualityText));

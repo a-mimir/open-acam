@@ -25,6 +25,10 @@ public sealed record AppSettings
     public int Rotation { get; set; }
     public bool Mirror { get; set; }
     public IReadOnlyList<PairedPhone> PairedPhones { get; set; } = [];
+    /// <summary>Camera controls per phone and camera (see <see cref="ControlsKey"/>), restored when a stream starts.</summary>
+    public IReadOnlyDictionary<string, CameraControls> Controls { get; set; } = new Dictionary<string, CameraControls>();
+
+    public static string ControlsKey(string phone, string cameraId) => $"{phone}/{cameraId}";
 }
 
 /// <summary>A phone paired over WiFi (docs/protocol.md "WiFi pairing").</summary>

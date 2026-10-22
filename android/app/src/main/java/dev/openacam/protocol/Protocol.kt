@@ -24,6 +24,7 @@ object MessageType {
     const val SET_CONTROLS = 0x09
     const val PING = 0x0A
     const val PONG = 0x0B
+    const val CONTROLS_STATE = 0x0C
     const val VIDEO_CONFIG = 0x20
     const val VIDEO_FRAME = 0x21
     const val REQUEST_KEYFRAME = 0x22

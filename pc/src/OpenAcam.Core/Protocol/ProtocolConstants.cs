@@ -33,6 +33,7 @@ public enum MessageType : byte
     SetControls = 0x09,
     Ping = 0x0A,
     Pong = 0x0B,
+    ControlsState = 0x0C,
     VideoConfig = 0x20,
     VideoFrame = 0x21,
     RequestKeyframe = 0x22,
