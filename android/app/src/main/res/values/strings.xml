@@ -17,14 +17,25 @@
 
     <!-- Main screen -->
     <string name="main_tagline">Use your phone as a webcam for your PC.</string>
-    <string name="main_status_stopped">The server is off. Start it so the PC can connect.</string>
-    <string name="main_status_listening">Waiting for the PC. Choose this phone in OpenACam on the PC and press Connect.</string>
-    <string name="main_status_connected">Connected to %1$s over %2$s.</string>
-    <string name="main_status_streaming">Streaming to %1$s over %2$s: %3$s</string>
+    <string name="main_chip_off">Server off</string>
+    <string name="main_chip_on">Server on</string>
+    <string name="main_chip_connected">Connected</string>
+    <string name="main_chip_live">LIVE</string>
+    <string name="main_title_stopped">The server is off</string>
+    <string name="main_title_listening">Waiting for the PC</string>
+    <string name="main_title_connected">Connected to %1$s</string>
+    <string name="main_title_streaming">Streaming to %1$s</string>
+    <string name="main_body_stopped">Start it so the PC can connect.</string>
+    <string name="main_body_listening">Choose this phone in OpenACam on the PC and press Connect.</string>
+    <string name="main_body_connected">Over %1$s. The PC chooses the camera and starts the video.</string>
+    <string name="main_body_streaming">%1$s over %2$s</string>
+    <string name="main_pin_label">PIN to pair a new PC</string>
     <string name="main_wifi_disabled">WiFi connections are off. You can turn them on in Settings.</string>
     <string name="main_wifi_no_network">WiFi connections are on, but the phone is not connected to a WiFi network.</string>
-    <string name="main_wifi_listening">WiFi: %1$s · PIN to pair a new PC: %2$s</string>
     <string name="main_wifi_failed">The WiFi server could not start (%1$s).</string>
+    <string name="main_preview_unavailable">The phone cannot show a preview with this size or frame rate.</string>
+    <string name="main_black_hint">Streaming · tap to show the app</string>
+    <string name="main_microphone_on">The PC is using the phone\'s microphone.</string>
     <string name="main_camera_permission_needed">OpenACam needs the camera permission to stream.</string>
     <string name="action_start_server">Start server</string>
     <string name="action_stop_server">Stop server</string>
@@ -37,6 +48,7 @@
     <string name="notification_listening">Waiting for the PC</string>
     <string name="notification_connected">Connected to %1$s (%2$s)</string>
     <string name="notification_streaming">Streaming %1$s (%2$s)</string>
+    <string name="notification_with_microphone">%1$s · microphone on</string>
     <string name="notification_action_stop">Stop</string>
 
     <!-- Settings -->
@@ -44,6 +56,11 @@
     <string name="pref_category_general">General</string>
     <string name="pref_language_title">Language</string>
     <string name="language_system">System default</string>
+    <string name="pref_category_streaming">Streaming</string>
+    <string name="pref_screen_title">Screen while streaming</string>
+    <string name="screen_mode_off">Turns off as usual</string>
+    <string name="screen_mode_black">Black, stays on</string>
+    <string name="screen_mode_preview">Camera preview</string>
     <string name="pref_category_connections">Connections</string>
     <string name="pref_wifi_title">Allow WiFi connections</string>
     <string name="pref_wifi_summary">PCs on the same network can connect after typing the PIN shown on the main screen. The video is encrypted.</string>

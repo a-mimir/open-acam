@@ -1,9 +1,12 @@
 package dev.openacam.streaming
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.ContextCompat
 import dev.openacam.BuildConfig
 import dev.openacam.camera.CameraCatalog
 import dev.openacam.camera.CameraControls
@@ -28,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -53,6 +57,7 @@ class ClientSession(
     private val outbox = Outbox(MAX_QUEUED_FRAMES)
     private val inbox = Channel<Message>(Channel.UNLIMITED)
     private val pipeline = StreamPipeline(context, catalog, outbox::sendVideo, ::onPipelineFailure)
+    private val audio = AudioCapture(outbox::sendAudio, ::onAudioFailure)
     private val closed = AtomicBoolean(false)
     private val finished = CountDownLatch(1)
 
@@ -61,6 +66,7 @@ class ClientSession(
     @Volatile private var controls = CameraControls()
     /** Controls the running stream honors; null while not streaming. */
     @Volatile private var streamControls: ControlCapabilities? = null
+    private var previewJob: Job? = null
 
     val transport: Transport get() = connection.transport
 
@@ -75,14 +81,17 @@ class ClientSession(
             for (message in inbox) handleSafely(message)
         }
         scope.launch { keepAlive() }
+        previewJob = scope.launch { PhonePreview.target.collect { pipeline.setPreview(it) } }
     }
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
+        previewJob?.cancel()
         outbox.close()
         inbox.close()
         connection.close()
         scope.launch(NonCancellable) {
+            stopAudio()
             pipeline.stop()
             pipeline.release()
             onClosed(this@ClientSession)
@@ -115,6 +124,7 @@ class ClientSession(
                 when (val item = outbox.take() ?: break) {
                     is Outbox.Item.Control -> MessageCodec.write(output, item.message)
                     is Outbox.Item.Video -> MessageCodec.writeVideoFrame(output, item.frame)
+                    is Outbox.Item.Audio -> MessageCodec.writeAudioFrame(output, item.frame.ptsUs, item.frame.data)
                 }
                 output.flush()
             }
@@ -167,6 +177,8 @@ class ClientSession(
                 onStatus(StreamingStatus.Connected(name, transport))
             }
             MessageType.SET_CONTROLS -> setControls(message)
+            MessageType.START_AUDIO -> startAudio(message)
+            MessageType.STOP_AUDIO -> stopAudio()
             MessageType.REQUEST_KEYFRAME -> pipeline.requestKeyframe()
             MessageType.PING -> outbox.sendControl(Message(MessageType.PONG, 0, message.payload))
             // PONG only refreshes lastReceivedMs; unknown types are ignored for forward compatibility.
@@ -261,6 +273,43 @@ class ClientSession(
             Log.i(TAG, "Controls ${updated.toJson()}")
         }
         sendControlsState()
+    }
+
+    private fun startAudio(message: Message) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            sendError(ErrorCode.MICROPHONE_DENIED, "The app has no microphone permission")
+            return
+        }
+        val noiseSuppression = message.json().optBoolean("noiseSuppression", true)
+        // Frames recorded before AUDIO_CONFIG is queued must not reach the PC.
+        outbox.disableAudio()
+        val format = try {
+            audio.start(noiseSuppression)
+        } catch (e: Exception) {
+            StreamingState.updateMicrophone(false)
+            sendError(ErrorCode.AUDIO_ERROR, e.message ?: e.javaClass.simpleName)
+            return
+        }
+        val config = JSONObject()
+            .put("codec", "pcm_s16le")
+            .put("sampleRate", format.sampleRate)
+            .put("channels", format.channels)
+            .put("noiseSuppression", format.noiseSuppression)
+        outbox.sendControl(Message.json(MessageType.AUDIO_CONFIG, config))
+        outbox.enableAudio()
+        StreamingState.updateMicrophone(true)
+    }
+
+    private fun stopAudio() {
+        outbox.disableAudio()
+        audio.stop()
+        StreamingState.updateMicrophone(false)
+    }
+
+    private fun onAudioFailure(message: String) {
+        Log.w(TAG, "Audio failed: $message")
+        sendError(ErrorCode.AUDIO_ERROR, message)
+        scope.launch { stopAudio() }
     }
 
     private fun sendControlsState() {

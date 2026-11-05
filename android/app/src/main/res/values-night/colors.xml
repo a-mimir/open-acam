@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark theme tokens; theme independent colors live in values/colors.xml only. -->
+<resources>
+    <color name="oa_background">#13111C</color>
+    <color name="oa_surface">#1C1928</color>
+    <color name="oa_card_stroke">#2F2A45</color>
+    <color name="oa_control">#252136</color>
+    <color name="oa_outline">#383250</color>
+    <color name="oa_selected">#2E2550</color>
+    <color name="oa_on_selected">#DCD2FF</color>
+    <color name="oa_text">#EEEBF7</color>
+    <color name="oa_text_muted">#A7A1BD</color>
+    <color name="oa_primary">#A78BFA</color>
+    <color name="oa_on_primary">#1A1033</color>
+    <color name="oa_connected">#5DD6A8</color>
+    <color name="oa_connected_container">#1E3A33</color>
+    <color name="oa_on_connected_container">#7EE2BE</color>
+    <color name="oa_live">#FF7A93</color>
+    <color name="oa_live_container">#3A1E2A</color>
+    <color name="oa_on_live_container">#FFB3C1</color>
+</resources>

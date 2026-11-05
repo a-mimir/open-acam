@@ -48,6 +48,17 @@ public sealed record StreamConfig(
 
 public sealed record VideoConfig(VideoCodec Codec, int Width, int Height, int Fps, int Rotation);
 
+public sealed record AudioRequest(bool NoiseSuppression);
+
+/// <summary>The audio the phone sends (docs/protocol.md "Audio"); <see cref="Codec"/> is <see cref="AudioCodecs.PcmS16Le"/>.</summary>
+public sealed record AudioConfig(string Codec, int SampleRate, int Channels, bool NoiseSuppression);
+
+public static class AudioCodecs
+{
+    /// <summary>Signed 16-bit little-endian PCM, channels interleaved.</summary>
+    public const string PcmS16Le = "pcm_s16le";
+}
+
 /// <summary>
 /// Camera control values (docs/protocol.md "Camera controls"). In SET_CONTROLS and START_STREAM null fields
 /// are left unchanged; in CONTROLS_STATE every field the phone uses is set.

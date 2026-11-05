@@ -1,22 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- ic_brand_lens scaled 2.5x into the 66 dp safe zone of the 108 dp adaptive icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Camera body -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M36,44h36a4,4 0,0 1,4 4v22a4,4 0,0 1,-4 4h-36a4,4 0,0 1,-4 -4v-22a4,4 0,0 1,4 -4z" />
-    <!-- Top bump -->
+        android:fillColor="#00000000"
+        android:pathData="M34,54a20,20 0 1,0 40,0a20,20 0 1,0 -40,0"
+        android:strokeWidth="5"
+        android:strokeColor="#170D2E" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M46,44l3,-6h10l3,6z" />
-    <!-- Lens -->
-    <path
-        android:fillColor="#1E6F5C"
-        android:pathData="M54,59m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,59m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+        android:fillColor="#170D2E"
+        android:fillType="evenOdd"
+        android:pathData="M44,54a10,10 0 1,0 20,0a10,10 0 1,0 -20,0zM55,50.5a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0z" />
 </vector>

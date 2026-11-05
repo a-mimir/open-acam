@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Light theme tokens (dark ones in values-night). Same design as the PC app; see docs/design.md. -->
 <resources>
-    <color name="brand_primary">#1E6F5C</color>
-    <color name="white">#FFFFFF</color>
-    <color name="ic_launcher_background">#1E6F5C</color>
+    <color name="oa_background">#F6F4FB</color>
+    <color name="oa_surface">#FFFFFF</color>
+    <color name="oa_card_stroke">#E4DEF2</color>
+    <color name="oa_control">#EFEBF8</color>
+    <color name="oa_outline">#DCD5EC</color>
+    <color name="oa_selected">#E9E2FF</color>
+    <color name="oa_on_selected">#2B1B69</color>
+    <color name="oa_text">#1D1930</color>
+    <color name="oa_text_muted">#5F5878</color>
+    <color name="oa_primary">#6A4CD6</color>
+    <color name="oa_on_primary">#FFFFFF</color>
+    <color name="oa_connected">#1F9D72</color>
+    <color name="oa_connected_container">#DDF5EC</color>
+    <color name="oa_on_connected_container">#11674A</color>
+    <color name="oa_live">#D8395B</color>
+    <color name="oa_live_container">#FCE3E8</color>
+    <color name="oa_on_live_container">#9E1D3B</color>
+
+    <!-- Theme independent -->
+    <color name="oa_gradient_start">#8B6CF6</color>
+    <color name="oa_gradient_end">#C084FC</color>
+    <color name="oa_on_gradient">#170D2E</color>
+    <color name="oa_preview_background">#0C0B11</color>
+    <color name="oa_preview_text">#8E87A6</color>
+    <color name="oa_black_hint">#3A3A3A</color>
 </resources>

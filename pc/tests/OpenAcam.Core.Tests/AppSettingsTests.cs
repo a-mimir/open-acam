@@ -21,6 +21,9 @@ public class AppSettingsTests
         Assert.Equal(VideoCodec.H264, settings.WifiCodec);
         Assert.NotNull(settings.PairedPhones);
         Assert.Empty(settings.PairedPhones);
+        Assert.NotNull(settings.Controls);
+        Assert.False(settings.AudioEnabled);
+        Assert.True(settings.NoiseSuppression);
     }
 
     [Fact]

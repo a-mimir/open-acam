@@ -22,7 +22,7 @@ object StreamingNotifications {
         NotificationManagerCompat.from(context).createNotificationChannel(channel)
     }
 
-    fun build(context: Context, status: StreamingStatus): Notification {
+    fun build(context: Context, status: StreamingStatus, microphone: Boolean = StreamingState.microphone.value): Notification {
         val openApp = PendingIntent.getActivity(
             context,
             0,
@@ -38,7 +38,7 @@ object StreamingNotifications {
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(StatusText.notification(context, status))
+            .setContentText(StatusText.notification(context, status, microphone))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openApp)

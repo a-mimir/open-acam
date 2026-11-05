@@ -19,16 +19,27 @@ internal sealed record Options(
     string? Token = null,
     string? Fingerprint = null,
     string? Controls = null,
-    IReadOnlyList<string>? ControlSets = null)
+    IReadOnlyList<string>? ControlSets = null,
+    bool Audio = false,
+    bool NoiseSuppression = true,
+    string? WavPath = null,
+    bool Play = false,
+    string? AudioDevice = null)
 {
     public static Options Parse(ReadOnlySpan<string> args)
     {
         var options = new Options(null, "0", VideoCodec.Mjpeg, 1280, 720, 30, 5, 8, 85, null);
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--vcam")
+            if (args[i] is "--vcam" or "--audio" or "--raw-audio" or "--play")
             {
-                options = options with { VirtualCamera = true };
+                options = args[i] switch
+                {
+                    "--vcam" => options with { VirtualCamera = true },
+                    "--audio" => options with { Audio = true },
+                    "--play" => options with { Audio = true, Play = true },
+                    _ => options with { Audio = true, NoiseSuppression = false },
+                };
                 continue;
             }
             var value = i + 1 < args.Length ? args[i + 1] : throw new ArgumentException($"Missing value for {args[i]}");
@@ -49,6 +60,8 @@ internal sealed record Options(
                 "--fingerprint" => options with { Fingerprint = value },
                 "--controls" => options with { Controls = value },
                 "--set" => options with { ControlSets = [.. options.ControlSets ?? [], value] },
+                "--wav" => options with { Audio = true, WavPath = value },
+                "--audio-device" => options with { Audio = true, Play = true, AudioDevice = value },
                 _ => throw new ArgumentException($"Unknown option {args[i]}"),
             };
             i++;

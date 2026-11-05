@@ -7,6 +7,19 @@
         <item>@string/language_spanish</item>
     </string-array>
 
+    <string-array name="screen_mode_entries" translatable="false">
+        <item>@string/screen_mode_off</item>
+        <item>@string/screen_mode_black</item>
+        <item>@string/screen_mode_preview</item>
+    </string-array>
+
+    <!-- Must match StreamingSettings.ScreenMode.value -->
+    <string-array name="screen_mode_values" translatable="false">
+        <item>off</item>
+        <item>black</item>
+        <item>preview</item>
+    </string-array>
+
     <!-- Must match AppLanguage.value -->
     <string-array name="language_values" translatable="false">
         <item>system</item>

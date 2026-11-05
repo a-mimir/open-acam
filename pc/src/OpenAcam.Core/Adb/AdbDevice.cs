@@ -55,4 +55,14 @@ public static class AdbOutputParser
         "no" => AdbDeviceState.NoPermissions, // "no permissions"
         _ => AdbDeviceState.Other,
     };
+
+    /// <summary>The reason in "Failure [INSTALL_FAILED_...: details]" from adb install, or null.</summary>
+    public static string? ParseInstallFailure(string output)
+    {
+        var start = output.IndexOf("Failure [", StringComparison.Ordinal);
+        if (start < 0) return null;
+        start += "Failure [".Length;
+        var end = output.IndexOfAny([':', ']', ' '], start);
+        return end < 0 ? output[start..].Trim() : output[start..end];
+    }
 }

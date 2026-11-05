@@ -10,6 +10,7 @@ using OpenAcam.Core.Discovery;
 using OpenAcam.Core.Protocol;
 using OpenAcam.Core.Video;
 using OpenAcam.Media.Windows;
+using OpenAcam.Media.Windows.Audio;
 using OpenAcam.Media.Windows.VirtualCamera;
 
 [assembly: SupportedOSPlatform("windows10.0.22000")]
@@ -18,6 +19,8 @@ using OpenAcam.Media.Windows.VirtualCamera;
 const string Usage = """
     Usage:
       openacam-cli devices
+      openacam-cli audio-devices
+          Lists the playback devices usable with --audio-device.
       openacam-cli wifi-devices [IP...]
           Browses the local network (mDNS) for phones with WiFi connections allowed. Known phone
           addresses are also asked directly, which finds phones that ignore multicast while asleep.
@@ -29,6 +32,8 @@ const string Usage = """
           --vcam also registers the "OpenACam" virtual camera and feeds it while streaming.
           --controls JSON applies camera controls from the first frame, e.g. '{"zoom":2,"awbMode":"daylight"}'.
           --set JSON (repeatable) sends SET_CONTROLS every 2 s; with --snapshot, a frame is saved before each.
+          --audio also records the phone microphone (--raw-audio: without noise suppression);
+          --wav FILE.wav saves it; --play plays it on the default device, --audio-device ID on another one.
       openacam-cli vcam-snapshot [--size WxH] [--fps N] [--seconds N] [--snapshot FILE.bmp]
           Reads the "OpenACam" virtual camera like a camera app does and reports its frame rate.
     """;
@@ -50,6 +55,11 @@ try
 {
     if (args[0] == "vcam-snapshot") return ReadVirtualCamera(Options.Parse(args.AsSpan(1)));
     if (args[0] == "wifi-devices") return await ListWifiDevicesAsync(args[1..], cancel.Token);
+    if (args[0] == "audio-devices")
+    {
+        foreach (var output in AudioOutputs.List()) Console.WriteLine($"{output.Id}\t{output.Name}");
+        return 0;
+    }
     var options = args[0] == "stream" ? Options.Parse(args.AsSpan(1)) : null;
     if (options?.WifiHost is not null) return await StreamAsync(await ConnectWifiAsync(options, cancel.Token), options, cancel.Token);
 
@@ -222,6 +232,36 @@ static async Task<int> StreamAsync(IPhoneLink phoneLink, Options options, Cancel
     var effective = await connection.StartStreamAsync(request, cancellationToken);
     Console.WriteLine($"Streaming {effective.Width}x{effective.Height} @ {effective.Fps} fps {effective.Codec} from camera {effective.CameraId}");
 
+    WavWriter? wav = null;
+    WasapiAudioPlayer? player = null;
+    var audioLock = new Lock();
+    int audioFrames = 0, audioPeak = 0;
+    if (options.Audio)
+    {
+        connection.AudioFrameReceived += frame =>
+        {
+            var samples = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(frame.Data.Span);
+            var peak = 0;
+            foreach (var sample in samples) peak = Math.Max(peak, Math.Abs((int)sample));
+            lock (audioLock)
+            {
+                audioFrames++;
+                audioPeak = Math.Max(audioPeak, peak);
+                wav?.Write(frame.Data.Span);
+                player?.Enqueue(frame.Data.Span);
+            }
+        };
+        var audio = await connection.StartAudioAsync(new AudioRequest(options.NoiseSuppression), cancellationToken);
+        Console.WriteLine($"Audio {audio.Codec} {audio.SampleRate} Hz x{audio.Channels}, noise suppression {audio.NoiseSuppression}");
+        if (options.WavPath is { } wavPath) lock (audioLock) wav = new WavWriter(wavPath, audio.SampleRate, audio.Channels);
+        if (options.Play)
+        {
+            var playing = new WasapiAudioPlayer(audio, options.AudioDevice);
+            playing.Failed += e => Console.Error.WriteLine($"Playback failed: {e.Message}");
+            lock (audioLock) player = playing;
+        }
+    }
+
     receiver.Statistics.TakeSnapshot();
     for (int second = 1; second <= options.Seconds; second++)
     {
@@ -239,11 +279,36 @@ static async Task<int> StreamAsync(IPhoneLink phoneLink, Options options, Cancel
             await connection.SetControlsAsync(ParseControls(controlSets[index])!, cancellationToken);
         }
         var stats = receiver.Statistics.TakeSnapshot();
+        var audioText = "";
+        if (options.Audio)
+        {
+            lock (audioLock)
+            {
+                var dbfs = audioPeak == 0 ? double.NegativeInfinity : 20 * Math.Log10(audioPeak / 32768.0);
+                audioText = string.Create(CultureInfo.InvariantCulture, $"  audio {audioFrames,3} frames peak {dbfs,6:F1} dBFS");
+                if (player is not null)
+                {
+                    audioText += string.Create(CultureInfo.InvariantCulture,
+                        $"  queued {player.QueuedMilliseconds,3:F0}/{player.TargetMilliseconds,3:F0} ms underruns {player.Underruns}");
+                }
+                audioFrames = 0;
+                audioPeak = 0;
+            }
+        }
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"[{second,2}s] received {stats.ReceivedFps,5:F1} fps  decoded {stats.DecodedFps,5:F1} fps  " +
-            $"{stats.MegabitsPerSecond,5:F1} Mbps  decode {stats.AverageDecodeMs,5:F2} ms  dropped {stats.DroppedFrames}"));
+            $"{stats.MegabitsPerSecond,5:F1} Mbps  decode {stats.AverageDecodeMs,5:F2} ms  dropped {stats.DroppedFrames}{audioText}"));
     }
+    if (options.Audio) await connection.StopAudioAsync(cancellationToken);
     await connection.StopStreamAsync(cancellationToken);
+    lock (audioLock)
+    {
+        wav?.Dispose();
+        wav = null;
+        player?.Dispose();
+        player = null;
+    }
+    if (options.WavPath is { } saved) Console.WriteLine($"Saved audio to {Path.GetFullPath(saved)}");
 
     if (options.SnapshotPath is { } path)
     {

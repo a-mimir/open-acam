@@ -2,6 +2,7 @@ package dev.openacam.camera
 
 import android.content.Context
 import android.graphics.ImageFormat
+import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
@@ -72,6 +73,7 @@ class CameraCatalogReader(context: Context) {
             supportsContinuousVideoFocus = CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO in afModes,
             controls = controls,
             zoomMethod = zoomMethod,
+            previewSizes = map.getOutputSizes(SurfaceTexture::class.java).orEmpty().map { it.toVideoSize() },
         )
     }
 

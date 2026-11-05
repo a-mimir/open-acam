@@ -6,235 +6,417 @@
         x:Class="OpenAcam.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="{l:Tr App_Title}"
-        Width="1120" Height="700" MinWidth="860" MinHeight="540"
+        Icon="/Assets/openacam.ico"
+        Width="1280" Height="820" MinWidth="960" MinHeight="620"
         WindowStartupLocation="CenterScreen">
 
-  <Window.Styles>
-    <Style Selector="TextBlock.section">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="FontSize" Value="15" />
-      <Setter Property="Margin" Value="0,16,0,2" />
-    </Style>
-    <Style Selector="TextBlock.label">
-      <Setter Property="Opacity" Value="0.75" />
-    </Style>
-    <Style Selector="ComboBox">
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-    </Style>
-  </Window.Styles>
+  <Grid ColumnDefinitions="380,*">
 
-  <Grid ColumnDefinitions="340,*">
+    <!-- Sidebar -->
+    <Border Grid.Column="0" Background="{DynamicResource OaSidebar}" BorderBrush="{DynamicResource OaCardStroke}" BorderThickness="0,0,1,0">
+      <ScrollViewer>
+        <StackPanel Margin="20" Spacing="16">
 
-    <ScrollViewer Grid.Column="0">
-      <StackPanel Margin="20,16" Spacing="8">
-        <TextBlock Text="{l:Tr App_Title}" FontSize="24" FontWeight="Bold" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Border Width="40" Height="40" CornerRadius="12" Background="{StaticResource OaAccentGradient}">
+              <Viewbox Width="24" Height="24">
+                <Canvas Width="24" Height="24">
+                  <!-- The brand lens (docs/design.md): a ring, and a pupil with its highlight cut out. -->
+                  <Ellipse Canvas.Left="3" Canvas.Top="3" Width="18" Height="18" Stroke="{StaticResource OaOnGradient}" StrokeThickness="2" />
+                  <Path Fill="{StaticResource OaOnGradient}"
+                        Data="F0 M8,12 A4,4 0 1 0 16,12 A4,4 0 1 0 8,12 Z M12.4,10.6 A1,1 0 1 0 14.4,10.6 A1,1 0 1 0 12.4,10.6 Z" />
+                </Canvas>
+              </Viewbox>
+            </Border>
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="{l:Tr App_Title}" FontSize="18" FontWeight="Bold" />
+              <TextBlock Text="{l:Tr App_Tagline}" Classes="muted" />
+            </StackPanel>
+          </StackPanel>
 
-        <!-- Phone -->
-        <TextBlock Classes="section" Text="{l:Tr Section_Phone}" />
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" IsEnabled="{Binding CanEditDevice}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:DeviceItem">
-                <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <Button Grid.Column="1" Content="{l:Tr Device_Refresh}" Command="{Binding RefreshDevicesCommand}"
-                  IsEnabled="{Binding CanEditDevice}" />
+          <!-- Phone -->
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="label" Text="{l:Tr Section_Phone}" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Classes="chip connected" IsVisible="{Binding IsConnected}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Ellipse Width="7" Height="7" Fill="{DynamicResource OaConnected}" VerticalAlignment="Center" />
+                    <TextBlock Text="{l:Tr Phone_Connected}" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" IsEnabled="{Binding CanEditDevice}"
+                          AutomationProperties.Name="{l:Tr Section_Phone}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DeviceItem">
+                      <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="1" Classes="icon" Command="{Binding RefreshDevicesCommand}" IsEnabled="{Binding CanEditDevice}"
+                        ToolTip.Tip="{l:Tr Device_Refresh}" AutomationProperties.Name="{l:Tr Device_Refresh}">
+                  <Path Width="16" Height="18" Stretch="Uniform" Stroke="{DynamicResource OaText}" StrokeThickness="2" StrokeLineCap="Round"
+                        Data="M20,11 A8,8 0 0 0 5.7,6.1 L4,8 M4,4 L4,8 L8,8 M4,13 A8,8 0 0 0 18.3,17.9 L20,16 M20,20 L20,16 L16,16" />
+                </Button>
+              </Grid>
+              <Button Classes="link" HorizontalAlignment="Left" Content="{l:Tr Device_Forget}" Command="{Binding ForgetDeviceCommand}"
+                      IsVisible="{Binding CanForgetSelected}" />
+
+              <Border Classes="inset" IsVisible="{Binding IsPinNeeded}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="label" Text="{l:Tr Pin_Label}" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox x:Name="PinBox" Classes="pin" Text="{Binding Pin}" MaxLength="6" PlaceholderText="000000"
+                             AutomationProperties.Name="{l:Tr Pin_Label}">
+                      <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding PairCommand}" />
+                      </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="primary" Content="{l:Tr Pin_Pair}" Command="{Binding PairCommand}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <StackPanel Spacing="6" IsVisible="{Binding CanEditDevice}">
+                <TextBlock Classes="label" Text="{l:Tr Address_Placeholder}" TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Text="{Binding ManualAddress}" PlaceholderText="192.168.1.20" AutomationProperties.Name="{l:Tr Address_Placeholder}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding AddAddressCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                  <Button Grid.Column="1" Content="{l:Tr Address_Add}" Command="{Binding AddAddressCommand}" />
+                </Grid>
+              </StackPanel>
+
+              <Button Classes="wide primary" Content="{l:Tr Phone_InstallApp}" Command="{Binding InstallPhoneAppCommand}"
+                      IsVisible="{Binding CanInstallPhoneApp}" />
+              <Button Classes="wide" Classes.primary="{Binding !IsConnected}" Content="{Binding ConnectText}"
+                      Command="{Binding ToggleConnectionCommand}" />
+            </StackPanel>
+          </Border>
+
+          <!-- Sections -->
+          <Border Classes="segmented">
+            <UniformGrid Columns="4">
+              <RadioButton Classes="segment" GroupName="SidebarTab" Content="{l:Tr Tab_Stream}" IsChecked="{Binding ShowStreamTab}" />
+              <RadioButton Classes="segment" GroupName="SidebarTab" Content="{l:Tr Tab_Camera}" IsChecked="{Binding ShowCameraTab}" />
+              <RadioButton Classes="segment" GroupName="SidebarTab" Content="{l:Tr Tab_Audio}" IsChecked="{Binding ShowAudioTab}" />
+              <RadioButton Classes="segment" GroupName="SidebarTab" Content="{l:Tr Tab_App}" IsChecked="{Binding ShowAppTab}" />
+            </UniformGrid>
+          </Border>
+
+          <!-- Stream -->
+          <Border Classes="card" IsVisible="{Binding ShowStreamTab}">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="{l:Tr Camera_Label}" />
+                <ComboBox ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}" IsEnabled="{Binding IsConnected}"
+                          AutomationProperties.Name="{l:Tr Camera_Label}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CameraItem">
+                      <TextBlock Text="{Binding Display}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="{l:Tr Codec_Label}" />
+                <ComboBox ItemsSource="{Binding Codecs}" SelectedItem="{Binding SelectedCodec}" AutomationProperties.Name="{l:Tr Codec_Label}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CodecItem">
+                      <TextBlock Text="{Binding Display}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="6">
+                <TextBlock Classes="label" Text="{l:Tr Resolution_Label}" />
+                <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr Fps_Label}" />
+                <ComboBox Grid.Row="1" ItemsSource="{Binding Resolutions}" SelectedItem="{Binding SelectedResolution}"
+                          IsEnabled="{Binding IsConnected}" AutomationProperties.Name="{l:Tr Resolution_Label}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ResolutionItem">
+                      <TextBlock Text="{Binding Display}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding FrameRates}" SelectedItem="{Binding SelectedFrameRate}"
+                          IsEnabled="{Binding IsConnected}" AutomationProperties.Name="{l:Tr Fps_Label}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FrameRateItem">
+                      <TextBlock Text="{Binding Display}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <StackPanel IsVisible="{Binding IsMjpeg}" Spacing="2">
+                <TextBlock Classes="label" Text="{Binding QualityText}" />
+                <Slider Minimum="50" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding JpegQuality}"
+                        AutomationProperties.Name="{Binding QualityText}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding !IsMjpeg}" Spacing="2">
+                <TextBlock Classes="label" Text="{Binding BitrateText}" />
+                <Slider Minimum="2" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding BitrateMbps}"
+                        AutomationProperties.Name="{Binding BitrateText}" />
+              </StackPanel>
+              <Button Classes="wide" Content="{Binding StreamText}" Command="{Binding ToggleStreamCommand}" />
+            </StackPanel>
+          </Border>
+
+          <!-- Camera controls -->
+          <Border Classes="card" IsVisible="{Binding ShowCameraTab}">
+            <StackPanel Spacing="14">
+              <TextBlock Classes="muted" FontSize="13" Text="{l:Tr Controls_Unavailable}" IsVisible="{Binding !Controls.IsAvailable}" />
+              <StackPanel Spacing="14" IsVisible="{Binding Controls.IsAvailable}">
+                <TextBlock Classes="muted" Text="{l:Tr Controls_LimitedNote}" IsVisible="{Binding Controls.IsLimited}" />
+
+                <StackPanel IsVisible="{Binding Controls.HasExposureCompensation}" Spacing="2">
+                  <TextBlock Classes="label" Text="{Binding Controls.ExposureText}" />
+                  <Slider Minimum="{Binding Controls.ExposureMin}" Maximum="{Binding Controls.ExposureMax}" TickFrequency="1"
+                          IsSnapToTickEnabled="True" Value="{Binding Controls.ExposureCompensation}"
+                          IsEnabled="{Binding !Controls.ManualExposure}" AutomationProperties.Name="{Binding Controls.ExposureText}" />
+                </StackPanel>
+                <WrapPanel>
+                  <CheckBox Content="{l:Tr Controls_AeLock}" IsChecked="{Binding Controls.AeLock}" Margin="0,0,20,0"
+                            IsVisible="{Binding Controls.HasAeLock}" IsEnabled="{Binding !Controls.ManualExposure}" />
+                </WrapPanel>
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Controls.HasManualExposure}">
+                  <TextBlock Text="{l:Tr Controls_ManualExposure}" VerticalAlignment="Center" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Controls.ManualExposure}"
+                                AutomationProperties.Name="{l:Tr Controls_ManualExposure}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="6"
+                      IsVisible="{Binding Controls.ManualExposure}">
+                  <TextBlock Classes="label" Text="{l:Tr Controls_Iso}" />
+                  <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr Controls_Shutter}" />
+                  <ComboBox Grid.Row="1" ItemsSource="{Binding Controls.IsoValues}" SelectedItem="{Binding Controls.SelectedIso}"
+                            AutomationProperties.Name="{l:Tr Controls_Iso}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:IsoItem">
+                        <TextBlock Text="{Binding Display}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Controls.ShutterValues}"
+                            SelectedItem="{Binding Controls.SelectedShutter}" AutomationProperties.Name="{l:Tr Controls_Shutter}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ShutterItem">
+                        <TextBlock Text="{Binding Display}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+                <TextBlock Classes="muted" Text="{Binding Controls.MeasuredText}"
+                           IsVisible="{Binding Controls.MeasuredText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                <Border Classes="divider" />
+                <StackPanel IsVisible="{Binding Controls.HasWhiteBalance}" Spacing="6">
+                  <TextBlock Classes="label" Text="{l:Tr Controls_WhiteBalance}" />
+                  <ComboBox ItemsSource="{Binding Controls.AwbModes}" SelectedItem="{Binding Controls.SelectedAwb}"
+                            AutomationProperties.Name="{l:Tr Controls_WhiteBalance}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:AwbItem">
+                        <TextBlock Text="{Binding Display}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <CheckBox Content="{l:Tr Controls_AwbLock}" IsChecked="{Binding Controls.AwbLock}" IsVisible="{Binding Controls.HasAwbLock}" />
+
+                <Border Classes="divider" />
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Controls.HasManualFocus}">
+                  <TextBlock Text="{l:Tr Controls_ManualFocus}" VerticalAlignment="Center" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Controls.ManualFocus}" AutomationProperties.Name="{l:Tr Controls_ManualFocus}" />
+                </Grid>
+                <StackPanel IsVisible="{Binding Controls.ManualFocus}" Spacing="2">
+                  <TextBlock Classes="label" Text="{Binding Controls.FocusText}" />
+                  <Slider Minimum="0" Maximum="{Binding Controls.FocusMax}" Value="{Binding Controls.FocusDistance}"
+                          AutomationProperties.Name="{Binding Controls.FocusText}" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding Controls.HasZoom}" Spacing="2">
+                  <TextBlock Classes="label" Text="{Binding Controls.ZoomText}" />
+                  <Slider Minimum="{Binding Controls.ZoomMin}" Maximum="{Binding Controls.ZoomMax}" TickFrequency="0.1"
+                          IsSnapToTickEnabled="True" Value="{Binding Controls.Zoom}" AutomationProperties.Name="{Binding Controls.ZoomText}" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding Controls.HasAntibanding}" Spacing="6">
+                  <TextBlock Classes="label" Text="{l:Tr Controls_Antibanding}" />
+                  <ComboBox ItemsSource="{Binding Controls.AntibandingModes}" SelectedItem="{Binding Controls.SelectedAntibanding}"
+                            AutomationProperties.Name="{l:Tr Controls_Antibanding}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:AntibandingItem">
+                        <TextBlock Text="{Binding Display}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Controls.HasStabilization}">
+                  <TextBlock Text="{l:Tr Controls_Stabilization}" VerticalAlignment="Center" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Controls.Stabilization}" AutomationProperties.Name="{l:Tr Controls_Stabilization}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Controls.HasTorch}">
+                  <TextBlock Text="{l:Tr Controls_Torch}" VerticalAlignment="Center" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Controls.Torch}" AutomationProperties.Name="{l:Tr Controls_Torch}" />
+                </Grid>
+                <Button Classes="link" HorizontalAlignment="Left" Content="{l:Tr Controls_Reset}" Command="{Binding Controls.ResetCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Audio -->
+          <Border Classes="card" IsVisible="{Binding ShowAudioTab}">
+            <StackPanel Spacing="14">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{l:Tr Audio_Enabled}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AudioEnabled}" AutomationProperties.Name="{l:Tr Audio_Enabled}" />
+              </Grid>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="{l:Tr Audio_Output}" />
+                <ComboBox ItemsSource="{Binding AudioDevices}" SelectedItem="{Binding SelectedAudioDevice}"
+                          AutomationProperties.Name="{l:Tr Audio_Output}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AudioDeviceItem">
+                      <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{l:Tr Audio_NoiseSuppression}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding NoiseSuppression}" AutomationProperties.Name="{l:Tr Audio_NoiseSuppression}" />
+              </Grid>
+              <StackPanel Spacing="8" IsVisible="{Binding IsAudioActive}">
+                <ProgressBar Classes="level" Minimum="0" Maximum="1" Value="{Binding AudioLevel}" />
+              </StackPanel>
+              <TextBlock Classes="muted" Text="{Binding AudioStatusText}"
+                         IsVisible="{Binding AudioStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Classes="muted" Text="{l:Tr Audio_Help}" LineHeight="18" />
+            </StackPanel>
+          </Border>
+
+          <!-- App -->
+          <Border Classes="card" IsVisible="{Binding ShowAppTab}">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="{l:Tr Section_VirtualCamera}" />
+                <TextBlock Text="{Binding VirtualCameraText}" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="{l:Tr Section_Image}" />
+                <UniformGrid Columns="2">
+                  <Button Content="{l:Tr Rotate}" Command="{Binding RotateCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" />
+                  <ToggleButton Content="{l:Tr Mirror}" IsChecked="{Binding Mirror}" HorizontalAlignment="Stretch" Margin="4,0,0,0" />
+                </UniformGrid>
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="{l:Tr Section_Language}" />
+                <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" AutomationProperties.Name="{l:Tr Section_Language}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LanguageItem">
+                      <TextBlock Text="{Binding Display}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <!-- Video -->
+    <Grid Grid.Column="1" Margin="20" RowDefinitions="*,Auto,Auto" RowSpacing="16">
+      <Border Classes="preview">
+        <Grid>
+          <c:VideoView x:Name="Video" Rotation="{Binding Rotation}" Mirror="{Binding Mirror}" />
+
+          <StackPanel IsVisible="{Binding !IsConnected}" MaxWidth="460" Margin="32" Spacing="20"
+                      HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Border Width="96" Height="96" CornerRadius="48" Padding="3" HorizontalAlignment="Center"
+                    Background="{StaticResource OaAccentGradient}">
+              <!-- A stretched Path draws from its top-left corner: its box must have the geometry's aspect ratio
+                   (10x20 here), or the icon sits off-center. -->
+              <Border CornerRadius="45" Background="{StaticResource OaPreview}">
+                <Path Width="22" Height="44" Stretch="Uniform" Stroke="{StaticResource OaOnStep}" StrokeThickness="1.6" StrokeLineCap="Round"
+                      Data="M9.5,2 L14.5,2 A2.5,2.5 0 0 1 17,4.5 L17,19.5 A2.5,2.5 0 0 1 14.5,22 L9.5,22 A2.5,2.5 0 0 1 7,19.5 L7,4.5 A2.5,2.5 0 0 1 9.5,2 Z M12,5 A2,2 0 1 1 11.99,5 Z M11,18 L13,18" />
+              </Border>
+            </Border>
+            <TextBlock Text="{l:Tr Connect_Title}" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center"
+                       Foreground="{StaticResource OaOnPreview}" />
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Border Classes="step"><TextBlock Text="1" /></Border>
+                <TextBlock Grid.Column="1" Text="{l:Tr Connect_Step1}" TextWrapping="Wrap" Foreground="{StaticResource OaOnPreviewMuted}" Margin="0,3,0,0" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Border Classes="step"><TextBlock Text="2" /></Border>
+                <TextBlock Grid.Column="1" Text="{l:Tr Connect_Step2}" TextWrapping="Wrap" Foreground="{StaticResource OaOnPreviewMuted}" Margin="0,3,0,0" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Border Classes="step"><TextBlock Text="3" /></Border>
+                <TextBlock Grid.Column="1" Text="{l:Tr Connect_Step3}" TextWrapping="Wrap" Foreground="{StaticResource OaOnPreviewMuted}" Margin="0,3,0,0" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+
+          <TextBlock Text="{l:Tr Preview_Empty}" IsVisible="{Binding ShowPreviewHint}" Foreground="{StaticResource OaOnPreviewMuted}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="24" />
+
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="16" HorizontalAlignment="Left" VerticalAlignment="Top"
+                      IsVisible="{Binding IsStreaming}">
+            <Border Classes="chip overlay">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Ellipse Width="8" Height="8" Fill="{StaticResource OaLive}" VerticalAlignment="Center" />
+                <TextBlock Text="{l:Tr Preview_Live}" Foreground="{StaticResource OaOnLive}" FontWeight="Bold" />
+              </StackPanel>
+            </Border>
+            <Border Classes="chip overlay">
+              <TextBlock Text="{Binding StreamSummaryText}" />
+            </Border>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="16" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      IsVisible="{Binding IsConnected}">
+            <Border Classes="chip overlay" IsVisible="{Binding IsAudioActive}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Width="11" Height="14" Stretch="Uniform" Stroke="{StaticResource OaOnPreview}" StrokeThickness="2" StrokeLineCap="Round"
+                      Data="M12,3 A3,3 0 0 1 15,6 L15,11 A3,3 0 0 1 9,11 L9,6 A3,3 0 0 1 12,3 Z M5,11 A7,7 0 0 0 19,11 M12,18 L12,21" />
+                <TextBlock Text="{l:Tr Preview_MicOn}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="chip overlay">
+              <TextBlock Text="{Binding TransportText}" />
+            </Border>
+          </StackPanel>
         </Grid>
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <TextBox Text="{Binding ManualAddress}" PlaceholderText="{l:Tr Address_Placeholder}" IsEnabled="{Binding CanEditDevice}">
-            <TextBox.KeyBindings>
-              <KeyBinding Gesture="Enter" Command="{Binding AddAddressCommand}" />
-            </TextBox.KeyBindings>
-          </TextBox>
-          <Button Grid.Column="1" Content="{l:Tr Address_Add}" Command="{Binding AddAddressCommand}" />
+      </Border>
+
+      <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12" IsVisible="{Binding IsStreaming}">
+        <Border Grid.Column="0" Classes="card" Padding="14,12">
+          <StackPanel Spacing="4"><TextBlock Classes="label" Text="{l:Tr Stats_Received}" /><TextBlock Text="{Binding StatReceived}" FontSize="18" FontWeight="Bold" /></StackPanel>
+        </Border>
+        <Border Grid.Column="1" Classes="card" Padding="14,12">
+          <StackPanel Spacing="4"><TextBlock Classes="label" Text="{l:Tr Stats_Decoded}" /><TextBlock Text="{Binding StatDecoded}" FontSize="18" FontWeight="Bold" /></StackPanel>
+        </Border>
+        <Border Grid.Column="2" Classes="card" Padding="14,12">
+          <StackPanel Spacing="4"><TextBlock Classes="label" Text="{l:Tr Stats_Bitrate}" /><TextBlock Text="{Binding StatBitrate}" FontSize="18" FontWeight="Bold" /></StackPanel>
+        </Border>
+        <Border Grid.Column="3" Classes="card" Padding="14,12">
+          <StackPanel Spacing="4"><TextBlock Classes="label" Text="{l:Tr Stats_DecodeTime}" /><TextBlock Text="{Binding StatDecodeTime}" FontSize="18" FontWeight="Bold" /></StackPanel>
+        </Border>
+        <Border Grid.Column="4" Classes="card" Padding="14,12">
+          <StackPanel Spacing="4"><TextBlock Classes="label" Text="{l:Tr Stats_Dropped}" /><TextBlock Text="{Binding StatDropped}" FontSize="18" FontWeight="Bold" /></StackPanel>
+        </Border>
+      </Grid>
+
+      <Border Grid.Row="2" Classes="card" Padding="14,10">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+          <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource OaConnected}" IsVisible="{Binding IsConnected}" />
+          <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource OaLink}" IsVisible="{Binding !IsConnected}" />
+          <TextBlock Grid.Column="1" Text="{Binding StatusText}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </Grid>
-        <StackPanel IsVisible="{Binding IsPinNeeded}" Spacing="4">
-          <TextBlock Classes="label" Text="{l:Tr Pin_Label}" TextWrapping="Wrap" />
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBox x:Name="PinBox" Text="{Binding Pin}" MaxLength="6" PlaceholderText="000000" FontSize="18">
-              <TextBox.KeyBindings>
-                <KeyBinding Gesture="Enter" Command="{Binding PairCommand}" />
-              </TextBox.KeyBindings>
-            </TextBox>
-            <Button Grid.Column="1" Classes="accent" Content="{l:Tr Pin_Pair}" Command="{Binding PairCommand}" />
-          </Grid>
-        </StackPanel>
-        <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                Content="{Binding ConnectText}" Command="{Binding ToggleConnectionCommand}" />
-
-        <!-- Stream -->
-        <TextBlock Classes="section" Text="{l:Tr Section_Stream}" />
-        <TextBlock Classes="label" Text="{l:Tr Camera_Label}" />
-        <ComboBox ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}" IsEnabled="{Binding IsConnected}">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:CameraItem">
-              <TextBlock Text="{Binding Display}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-
-        <TextBlock Classes="label" Text="{l:Tr Codec_Label}" />
-        <ComboBox ItemsSource="{Binding Codecs}" SelectedItem="{Binding SelectedCodec}">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:CodecItem">
-              <TextBlock Text="{Binding Display}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4">
-          <TextBlock Classes="label" Text="{l:Tr Resolution_Label}" />
-          <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr Fps_Label}" />
-          <ComboBox Grid.Row="1" ItemsSource="{Binding Resolutions}" SelectedItem="{Binding SelectedResolution}"
-                    IsEnabled="{Binding IsConnected}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:ResolutionItem">
-                <TextBlock Text="{Binding Display}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding FrameRates}" SelectedItem="{Binding SelectedFrameRate}"
-                    IsEnabled="{Binding IsConnected}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:FrameRateItem">
-                <TextBlock Text="{Binding Display}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </Grid>
-
-        <StackPanel IsVisible="{Binding IsMjpeg}" Spacing="2">
-          <TextBlock Classes="label" Text="{Binding QualityText}" />
-          <Slider Minimum="50" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding JpegQuality}" />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding !IsMjpeg}" Spacing="2">
-          <TextBlock Classes="label" Text="{Binding BitrateText}" />
-          <Slider Minimum="2" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding BitrateMbps}" />
-        </StackPanel>
-
-        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                Content="{Binding StreamText}" Command="{Binding ToggleStreamCommand}" />
-
-        <!-- Camera controls -->
-        <StackPanel IsVisible="{Binding Controls.IsAvailable}" Spacing="8">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="section" Text="{l:Tr Section_Controls}" />
-            <Button Grid.Column="1" VerticalAlignment="Bottom" Content="{l:Tr Controls_Reset}"
-                    Command="{Binding Controls.ResetCommand}" />
-          </Grid>
-          <TextBlock Classes="label" Text="{l:Tr Controls_LimitedNote}" TextWrapping="Wrap" FontSize="12"
-                     IsVisible="{Binding Controls.IsLimited}" />
-
-          <StackPanel IsVisible="{Binding Controls.HasExposureCompensation}" Spacing="2">
-            <TextBlock Classes="label" Text="{Binding Controls.ExposureText}" />
-            <Slider Minimum="{Binding Controls.ExposureMin}" Maximum="{Binding Controls.ExposureMax}" TickFrequency="1"
-                    IsSnapToTickEnabled="True" Value="{Binding Controls.ExposureCompensation}"
-                    IsEnabled="{Binding !Controls.ManualExposure}" />
-          </StackPanel>
-          <WrapPanel>
-            <CheckBox Content="{l:Tr Controls_AeLock}" IsChecked="{Binding Controls.AeLock}" Margin="0,0,16,0"
-                      IsVisible="{Binding Controls.HasAeLock}" IsEnabled="{Binding !Controls.ManualExposure}" />
-            <CheckBox Content="{l:Tr Controls_ManualExposure}" IsChecked="{Binding Controls.ManualExposure}"
-                      IsVisible="{Binding Controls.HasManualExposure}" />
-          </WrapPanel>
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4"
-                IsVisible="{Binding Controls.ManualExposure}">
-            <TextBlock Classes="label" Text="{l:Tr Controls_Iso}" />
-            <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr Controls_Shutter}" />
-            <ComboBox Grid.Row="1" ItemsSource="{Binding Controls.IsoValues}" SelectedItem="{Binding Controls.SelectedIso}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:IsoItem">
-                  <TextBlock Text="{Binding Display}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Controls.ShutterValues}"
-                      SelectedItem="{Binding Controls.SelectedShutter}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:ShutterItem">
-                  <TextBlock Text="{Binding Display}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-          <TextBlock Classes="label" FontSize="12" Text="{Binding Controls.MeasuredText}" />
-
-          <StackPanel IsVisible="{Binding Controls.HasWhiteBalance}" Spacing="2">
-            <TextBlock Classes="label" Text="{l:Tr Controls_WhiteBalance}" />
-            <ComboBox ItemsSource="{Binding Controls.AwbModes}" SelectedItem="{Binding Controls.SelectedAwb}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:AwbItem">
-                  <TextBlock Text="{Binding Display}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </StackPanel>
-          <CheckBox Content="{l:Tr Controls_AwbLock}" IsChecked="{Binding Controls.AwbLock}" IsVisible="{Binding Controls.HasAwbLock}" />
-
-          <CheckBox Content="{l:Tr Controls_ManualFocus}" IsChecked="{Binding Controls.ManualFocus}"
-                    IsVisible="{Binding Controls.HasManualFocus}" />
-          <StackPanel IsVisible="{Binding Controls.ManualFocus}" Spacing="2">
-            <TextBlock Classes="label" Text="{Binding Controls.FocusText}" />
-            <Slider Minimum="0" Maximum="{Binding Controls.FocusMax}" Value="{Binding Controls.FocusDistance}" />
-          </StackPanel>
-
-          <StackPanel IsVisible="{Binding Controls.HasZoom}" Spacing="2">
-            <TextBlock Classes="label" Text="{Binding Controls.ZoomText}" />
-            <Slider Minimum="{Binding Controls.ZoomMin}" Maximum="{Binding Controls.ZoomMax}" TickFrequency="0.1"
-                    IsSnapToTickEnabled="True" Value="{Binding Controls.Zoom}" />
-          </StackPanel>
-
-          <StackPanel IsVisible="{Binding Controls.HasAntibanding}" Spacing="2">
-            <TextBlock Classes="label" Text="{l:Tr Controls_Antibanding}" />
-            <ComboBox ItemsSource="{Binding Controls.AntibandingModes}" SelectedItem="{Binding Controls.SelectedAntibanding}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:AntibandingItem">
-                  <TextBlock Text="{Binding Display}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </StackPanel>
-          <WrapPanel>
-            <CheckBox Content="{l:Tr Controls_Stabilization}" IsChecked="{Binding Controls.Stabilization}" Margin="0,0,16,0"
-                      IsVisible="{Binding Controls.HasStabilization}" />
-            <CheckBox Content="{l:Tr Controls_Torch}" IsChecked="{Binding Controls.Torch}" IsVisible="{Binding Controls.HasTorch}" />
-          </WrapPanel>
-        </StackPanel>
-
-        <!-- Preview -->
-        <TextBlock Classes="section" Text="{l:Tr Section_Preview}" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="{l:Tr Rotate}" Command="{Binding RotateCommand}" />
-          <ToggleButton Content="{l:Tr Mirror}" IsChecked="{Binding Mirror}" />
-        </StackPanel>
-
-        <!-- Virtual camera -->
-        <TextBlock Classes="section" Text="{l:Tr Section_VirtualCamera}" />
-        <TextBlock Text="{Binding VirtualCameraText}" TextWrapping="Wrap" />
-
-        <!-- Language -->
-        <TextBlock Classes="section" Text="{l:Tr Section_Language}" />
-        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:LanguageItem">
-              <TextBlock Text="{Binding Display}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-      </StackPanel>
-    </ScrollViewer>
-
-    <Grid Grid.Column="1" RowDefinitions="*,Auto">
-      <c:VideoView x:Name="Video" Rotation="{Binding Rotation}" Mirror="{Binding Mirror}" />
-      <TextBlock Text="{l:Tr Preview_Empty}" IsVisible="{Binding !IsStreaming}" Foreground="#B0B0B0"
-                 HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="24" />
-      <StackPanel Grid.Row="1" Margin="16,10" Spacing="2">
-        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
-        <TextBlock Text="{Binding StatsText}" Opacity="0.7" FontSize="12" />
-      </StackPanel>
+      </Border>
     </Grid>
-
   </Grid>
 </Window>

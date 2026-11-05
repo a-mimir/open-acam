@@ -78,6 +78,10 @@ suspend fun CameraManager.openCameraAsync(
 
 /** Creates a capture session with a single output. [sessionType] is a [SessionConfiguration] session type. */
 suspend fun CameraDevice.createSessionAsync(surface: Surface, sessionType: Int, handler: Handler): OpenedSession =
+    createSessionAsync(listOf(surface), sessionType, handler)
+
+/** Creates a capture session with [surfaces] as outputs. [sessionType] is a [SessionConfiguration] session type. */
+suspend fun CameraDevice.createSessionAsync(surfaces: List<Surface>, sessionType: Int, handler: Handler): OpenedSession =
     withTimeoutOrNull(OPEN_TIMEOUT_MS) {
         suspendCancellableCoroutine { cont ->
             val closed = CompletableDeferred<Unit>()
@@ -97,7 +101,8 @@ suspend fun CameraDevice.createSessionAsync(surface: Surface, sessionType: Int, 
                     closed.complete(Unit)
                 }
             }
-            val config = SessionConfiguration(sessionType, listOf(OutputConfiguration(surface)), handler.asExecutor(), callback)
+            val outputs = surfaces.map { OutputConfiguration(it) }
+            val config = SessionConfiguration(sessionType, outputs, handler.asExecutor(), callback)
             createCaptureSession(config)
         }
     } ?: throw IllegalStateException("Timed out configuring the capture session")

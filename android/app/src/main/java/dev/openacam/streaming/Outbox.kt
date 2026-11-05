@@ -6,17 +6,19 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * Messages waiting to be written to the PC. Control messages always go first and are never dropped.
+ * Messages waiting to be written to the PC. Control messages always go first and are never dropped; audio
+ * comes next (small, and gaps are audible), at most [maxQueuedAudio] frames, dropping the oldest.
  * At most [maxQueuedFrames] video frames wait; on overflow:
  * - MJPEG drops the oldest frame (every frame stands alone);
  * - H.264 drops every queued frame and waits for the next keyframe, because later frames depend on
  *   the dropped ones. [onKeyframeNeeded] asks the encoder for that keyframe.
  */
-class Outbox(private val maxQueuedFrames: Int) {
+class Outbox(private val maxQueuedFrames: Int, private val maxQueuedAudio: Int = DEFAULT_MAX_QUEUED_AUDIO) {
 
     sealed interface Item {
         class Control(val message: Message) : Item
         class Video(val frame: EncodedFrame) : Item
+        class Audio(val frame: AudioFrame) : Item
     }
 
     @Volatile var onKeyframeNeeded: () -> Unit = {}
@@ -25,6 +27,8 @@ class Outbox(private val maxQueuedFrames: Int) {
     private val available = lock.newCondition()
     private val control = ArrayDeque<Message>()
     private val video = ArrayDeque<EncodedFrame>()
+    private val audio = ArrayDeque<AudioFrame>()
+    private var acceptAudio = false
     private var closed = false
     private var draining = false
     private var acceptVideo = false
@@ -39,6 +43,27 @@ class Outbox(private val maxQueuedFrames: Int) {
             if (closed || draining) return
             control.addLast(message)
             available.signal()
+        }
+    }
+
+    fun sendAudio(frame: AudioFrame) {
+        lock.withLock {
+            if (closed || draining || !acceptAudio) return
+            if (audio.size >= maxQueuedAudio) audio.removeFirst()
+            audio.addLast(frame)
+            available.signal()
+        }
+    }
+
+    /** Starts accepting audio frames; send AUDIO_CONFIG before calling this. */
+    fun enableAudio() {
+        lock.withLock { acceptAudio = true }
+    }
+
+    fun disableAudio() {
+        lock.withLock {
+            acceptAudio = false
+            audio.clear()
         }
     }
 
@@ -102,13 +127,14 @@ class Outbox(private val maxQueuedFrames: Int) {
     /** Blocks until a message is available. Returns null once closed (or drained, see [closeAfterDrain]). */
     fun take(): Item? {
         lock.withLock {
-            while (!closed && control.isEmpty() && video.isEmpty()) {
+            while (!closed && control.isEmpty() && audio.isEmpty() && video.isEmpty()) {
                 if (draining) return null
                 available.await()
             }
             if (closed) return null
-            val message = control.removeFirstOrNull()
-            return if (message != null) Item.Control(message) else Item.Video(video.removeFirst())
+            control.removeFirstOrNull()?.let { return Item.Control(it) }
+            audio.removeFirstOrNull()?.let { return Item.Audio(it) }
+            return Item.Video(video.removeFirst())
         }
     }
 
@@ -117,6 +143,7 @@ class Outbox(private val maxQueuedFrames: Int) {
         lock.withLock {
             draining = true
             video.clear()
+            audio.clear()
             available.signalAll()
         }
     }
@@ -126,7 +153,13 @@ class Outbox(private val maxQueuedFrames: Int) {
             closed = true
             control.clear()
             video.clear()
+            audio.clear()
             available.signalAll()
         }
+    }
+
+    private companion object {
+        /** 200 ms of 10 ms frames. */
+        const val DEFAULT_MAX_QUEUED_AUDIO = 20
     }
 }

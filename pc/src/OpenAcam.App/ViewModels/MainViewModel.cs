@@ -13,6 +13,7 @@ using OpenAcam.Core.Connection;
 using OpenAcam.Core.Discovery;
 using OpenAcam.Core.Protocol;
 using OpenAcam.Core.Video;
+using OpenAcam.Media.Windows.Audio;
 
 namespace OpenAcam.App.ViewModels;
 
@@ -30,6 +31,10 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     private readonly AdbClient? adb;
     private readonly DispatcherTimer devicePoll = new() { Interval = DevicePollInterval };
     private readonly DispatcherTimer wifiBrowse = new() { Interval = WifiBrowseInterval };
+    private readonly DispatcherTimer levelTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    /// <summary>Audio start and stop requests run one at a time, in order.</summary>
+    private readonly SemaphoreSlim audioGate = new(1, 1);
+    private Func<string> audioStatus = () => "";
     private readonly DispatcherTimer statsTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer restartTimer = new() { Interval = RestartDelay };
     private readonly VirtualCameraService virtualCamera = new();
@@ -65,13 +70,20 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         Rotation = settings.Rotation;
         Mirror = settings.Mirror;
         SelectedLanguage = Languages.First(l => l.Language == Localizer.ParseLanguage(settings.Language));
+        AudioEnabled = settings.AudioEnabled;
+        NoiseSuppression = settings.NoiseSuppression;
+        LoadAudioDevices(settings.AudioDeviceId);
         updatingSelections = false;
 
         status = () => localizer[adb is null ? "Status_AdbMissing" : "Status_NoDevice"];
         StatusText = status();
-        StatsText = "";
+        ClearStats();
+        ShowStreamTab = true;
+        StreamSummaryText = "";
+        TransportText = "";
         Pin = "";
         ManualAddress = "";
+        AudioStatusText = "";
         localizer.LanguageChanged += OnLanguageChanged;
 
         Controls.Confirmed += SaveControls;
@@ -84,6 +96,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         devicePoll.Tick += async (_, _) => await PollUsbAsync();
         wifiBrowse.Tick += async (_, _) => await BrowseWifiAsync();
         statsTimer.Tick += (_, _) => UpdateStats();
+        levelTimer.Tick += (_, _) => UpdateAudioLevel();
         restartTimer.Tick += async (_, _) =>
         {
             restartTimer.Stop();
@@ -126,6 +139,28 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
     public CameraControlsViewModel Controls { get; } = new();
 
+    public ObservableCollection<AudioDeviceItem> AudioDevices { get; } = [];
+
+    /// <summary>Plays the phone's microphone on the PC while connected.</summary>
+    [ObservableProperty]
+    public partial bool AudioEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial AudioDeviceItem? SelectedAudioDevice { get; set; }
+
+    [ObservableProperty]
+    public partial bool NoiseSuppression { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsAudioActive { get; set; }
+
+    /// <summary>Recent peak level, 0 at -60 dBFS and below, 1 at 0 dBFS.</summary>
+    [ObservableProperty]
+    public partial double AudioLevel { get; set; }
+
+    [ObservableProperty]
+    public partial string AudioStatusText { get; set; }
+
     [ObservableProperty]
     public partial DeviceItem? SelectedDevice { get; set; }
 
@@ -160,18 +195,67 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     public partial bool Mirror { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConnectText), nameof(CanEditDevice))]
+    [NotifyPropertyChangedFor(nameof(ConnectText), nameof(CanEditDevice), nameof(ShowPreviewHint))]
     [NotifyCanExecuteChangedFor(nameof(ToggleStreamCommand))]
     public partial bool IsConnected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StreamText))]
+    [NotifyPropertyChangedFor(nameof(StreamText), nameof(ShowPreviewHint))]
     public partial bool IsStreaming { get; set; }
+
+    /// <summary>Connected but not streaming: the video area explains how to start.</summary>
+    public bool ShowPreviewHint => IsConnected && !IsStreaming;
+
+    // Sidebar sections, one shown at a time (radio buttons).
+    [ObservableProperty]
+    public partial bool ShowStreamTab { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowCameraTab { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowAudioTab { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowAppTab { get; set; }
+
+    /// <summary>"1280 × 720 · 30 fps · MJPEG" while streaming.</summary>
+    [ObservableProperty]
+    public partial string StreamSummaryText { get; set; }
+
+    /// <summary>"USB" or "Wi-Fi" while connected.</summary>
+    [ObservableProperty]
+    public partial string TransportText { get; set; }
+
+    [ObservableProperty]
+    public partial string StatReceived { get; set; }
+
+    [ObservableProperty]
+    public partial string StatDecoded { get; set; }
+
+    [ObservableProperty]
+    public partial string StatBitrate { get; set; }
+
+    [ObservableProperty]
+    public partial string StatDecodeTime { get; set; }
+
+    [ObservableProperty]
+    public partial string StatDropped { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanEditDevice))]
-    [NotifyCanExecuteChangedFor(nameof(PairCommand), nameof(AddAddressCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PairCommand), nameof(AddAddressCommand), nameof(ForgetDeviceCommand))]
     public partial bool IsBusy { get; set; }
+
+    /// <summary>The USB phone lacks the phone app and the installer put an APK next to this app.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InstallPhoneAppCommand))]
+    public partial bool CanInstallPhoneApp { get; set; }
+
+    /// <summary>The selected phone is a WiFi phone this PC remembers (paired or typed in).</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ForgetDeviceCommand))]
+    public partial bool CanForgetSelected { get; set; }
 
     /// <summary>The selected WiFi phone asked for its PIN.</summary>
     [ObservableProperty]
@@ -188,9 +272,6 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
     [ObservableProperty]
     public partial string StatusText { get; set; }
-
-    [ObservableProperty]
-    public partial string StatsText { get; set; }
 
     public string ConnectText => localizer[IsConnected ? "Disconnect" : "Connect"];
 
@@ -218,6 +299,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     {
         devicePoll.Stop();
         wifiBrowse.Stop();
+        levelTimer.Stop();
         statsTimer.Stop();
         restartTimer.Stop();
         localizer.LanguageChanged -= OnLanguageChanged;
@@ -228,6 +310,9 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     [RelayCommand]
     private async Task RefreshDevicesAsync()
     {
+        updatingSelections = true;
+        LoadAudioDevices(SelectedAudioDevice?.Device?.Id);
+        updatingSelections = false;
         await PollUsbAsync(force: true);
         await BrowseWifiAsync();
     }
@@ -267,6 +352,56 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
     private bool CanAddAddress() => !IsBusy && TryParseAddress(ManualAddress, out _);
 
+    /// <summary>The phone app the installer ships (installer/OpenACam.iss).</summary>
+    private static string BundledApkPath => Path.Combine(AppContext.BaseDirectory, "phone", "OpenACam.apk");
+
+    /// <summary>Installs the bundled phone app over USB, then connects.</summary>
+    [RelayCommand(CanExecute = nameof(CanInstallApp))]
+    private async Task InstallPhoneAppAsync()
+    {
+        if (adb is null || SelectedDevice is not UsbDeviceItem usb) return;
+        IsBusy = true;
+        statusIsDeviceHint = false;
+        SetStatus(() => localizer["Status_InstallingApp"]);
+        try
+        {
+            await adb.InstallAppAsync(usb.Device.Serial, BundledApkPath, CancellationToken.None);
+            CanInstallPhoneApp = false;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            SetError(e);
+            return;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        await ConnectAsync(pin: null);
+    }
+
+    private bool CanInstallApp() => CanInstallPhoneApp && !IsBusy;
+
+    /// <summary>Removes the pairing (token and pinned certificate) and the typed address of the selected WiFi phone.</summary>
+    [RelayCommand(CanExecute = nameof(CanForgetDevice))]
+    private void ForgetDevice()
+    {
+        if (SelectedDevice is not WifiDeviceItem { Target: var target }) return;
+        manualAddresses.Remove(target.Address);
+        SavePairings(settings.PairedPhones.Where(p => !IsPairingOf(p, target)));
+        RebuildDevices(force: true);
+        statusIsDeviceHint = false;
+        SetStatus(() => localizer.Format("Status_Forgotten", target.Name));
+    }
+
+    private bool CanForgetDevice() => CanForgetSelected && !IsBusy && controller is null;
+
+    private bool IsRemembered(DeviceItem? device) => device is WifiDeviceItem { Target: var target }
+        && (manualAddresses.Contains(target.Address) || settings.PairedPhones.Any(p => IsPairingOf(p, target)));
+
+    private static bool IsPairingOf(PairedPhone pairing, WifiTarget target) =>
+        target.PhoneId is null ? pairing.LastAddress == target.Address : pairing.PhoneId == target.PhoneId;
+
     [RelayCommand(CanExecute = nameof(IsConnected))]
     private async Task ToggleStreamAsync()
     {
@@ -280,9 +415,11 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     partial void OnSelectedDeviceChanged(DeviceItem? oldValue, DeviceItem? newValue)
     {
         ToggleConnectionCommand.NotifyCanExecuteChanged();
+        CanForgetSelected = IsRemembered(newValue);
         // List refreshes replace the items; only a different phone resets the PIN box and the codec.
         if (oldValue?.Key == newValue?.Key) return;
         IsPinNeeded = false;
+        CanInstallPhoneApp = false;
         Pin = "";
         if (controller is not null || newValue is null) return;
         // Each transport keeps its own codec: MJPEG suits USB, H.264 suits WiFi.
@@ -435,7 +572,9 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
                 ?? Devices.FirstOrDefault();
         }
         if (changed || force || statusIsDeviceHint) ShowDeviceHint();
+        CanForgetSelected = IsRemembered(SelectedDevice);
         ToggleConnectionCommand.NotifyCanExecuteChanged();
+        ForgetDeviceCommand.NotifyCanExecuteChanged();
     }
 
     private void ShowDeviceHint()
@@ -487,11 +626,20 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
             };
             IsConnected = true;
             ToggleConnectionCommand.NotifyCanExecuteChanged();
+            ForgetDeviceCommand.NotifyCanExecuteChanged();
             var phone = connected.Phone;
             var transport = TransportName(connected.Transport);
+            TransportText = transport;
             SetStatus(() => localizer.Format("Status_Connected", phone.Manufacturer, phone.Model, transport));
+            connected.AudioFailed += error => Dispatcher.UIThread.Post(() => OnAudioFailed(connected, error));
             BuildCameraList(connected.Capabilities);
             await StartStreamAsync();
+            await ApplyAudioAsync();
+        }
+        catch (PhoneException e) when (e.Code == ErrorCodes.AppNotInstalled)
+        {
+            CanInstallPhoneApp = device is UsbDeviceItem && File.Exists(BundledApkPath);
+            SetError(e);
         }
         catch (PhoneException e) when (e.Code is ErrorCodes.PinRequired or ErrorCodes.InvalidPin)
         {
@@ -513,7 +661,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     /// <summary>Connects with the stored pairing (pinned certificate and token), or pairs with <paramref name="pin"/>.</summary>
     private async Task<IPhoneLink> ConnectWifiAsync(WifiTarget target, string? pin)
     {
-        var pairing = settings.PairedPhones.FirstOrDefault(p => target.PhoneId is null ? p.LastAddress == target.Address : p.PhoneId == target.PhoneId);
+        var pairing = settings.PairedPhones.FirstOrDefault(p => IsPairingOf(p, target));
         var credentials = new WifiCredentials(pairing?.Fingerprint, pairing?.Token, pin);
         WifiPhoneLink link;
         try
@@ -557,9 +705,10 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         restartTimer.Stop();
         statsTimer.Stop();
         Controls.Detach();
+        StopAudioDisplay();
         IsStreaming = false;
         IsConnected = false;
-        StatsText = "";
+        ClearStats();
         updatingSelections = true;
         Cameras.Clear();
         Resolutions.Clear();
@@ -585,7 +734,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         IsStreaming = false;
         statsTimer.Stop();
         Controls.Detach();
-        StatsText = "";
+        ClearStats();
         PreviewCleared?.Invoke();
         SetError(error);
     }
@@ -609,6 +758,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
             statsTimer.Start();
             SelectEffectiveFrameRate(effective.Fps);
             SetStatus(() => localizer.Format("Status_Streaming", effective.Width, effective.Height, effective.Fps, CodecItem.ShortName(effective.Codec)));
+            StreamSummaryText = localizer.Format("Stream_Summary", effective.Width, effective.Height, effective.Fps, CodecItem.ShortName(effective.Codec));
             SaveSettings();
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -626,7 +776,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         statsTimer.Stop();
         Controls.Detach();
         IsStreaming = false;
-        StatsText = "";
+        ClearStats();
         PreviewCleared?.Invoke();
         try
         {
@@ -732,7 +882,16 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     {
         if (controller is null || !IsStreaming) return;
         var stats = controller.Statistics.TakeSnapshot();
-        StatsText = localizer.Format("Stats", stats.ReceivedFps, stats.DecodedFps, stats.MegabitsPerSecond, stats.AverageDecodeMs, stats.DroppedFrames);
+        StatReceived = localizer.Format("Stat_Fps", stats.ReceivedFps);
+        StatDecoded = localizer.Format("Stat_Fps", stats.DecodedFps);
+        StatBitrate = localizer.Format("Stat_Mbps", stats.MegabitsPerSecond);
+        StatDecodeTime = localizer.Format("Stat_Ms", stats.AverageDecodeMs);
+        StatDropped = localizer.Format("Stat_Count", stats.DroppedFrames);
+    }
+
+    private void ClearStats()
+    {
+        StatReceived = StatDecoded = StatBitrate = StatDecodeTime = StatDropped = "–";
     }
 
     private void SaveSettings()
@@ -752,8 +911,105 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
             BitrateMbps = BitrateMbps,
             Rotation = Rotation,
             Mirror = Mirror,
+            AudioEnabled = AudioEnabled,
+            AudioDeviceId = SelectedAudioDevice?.Device?.Id,
+            NoiseSuppression = NoiseSuppression,
         };
         settingsStore.Save(settings);
+    }
+
+    partial void OnAudioEnabledChanged(bool value) => OnAudioSettingChanged();
+
+    partial void OnSelectedAudioDeviceChanged(AudioDeviceItem? value) => OnAudioSettingChanged();
+
+    partial void OnNoiseSuppressionChanged(bool value) => OnAudioSettingChanged();
+
+    private void OnAudioSettingChanged()
+    {
+        if (updatingSelections) return;
+        SaveSettings();
+        _ = ApplyAudioAsync();
+    }
+
+    /// <summary>Starts, restarts or stops the phone's audio to match the settings.</summary>
+    private async Task ApplyAudioAsync()
+    {
+        await audioGate.WaitAsync();
+        try
+        {
+            if (controller is not { } current) return;
+            if (!AudioEnabled)
+            {
+                StopAudioDisplay();
+                await current.StopAudioAsync(CancellationToken.None);
+                return;
+            }
+            var device = SelectedAudioDevice;
+            await current.StartAudioAsync(NoiseSuppression, device?.Device?.Id, CancellationToken.None);
+            if (controller != current) return;
+            IsAudioActive = true;
+            SetAudioStatus(() => localizer.Format("Audio_Playing", device?.Display ?? localizer["Audio_DefaultDevice"]));
+            levelTimer.Start();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            StopAudioDisplay();
+            SetAudioStatus(() => DescribeAudioError(e));
+        }
+        finally
+        {
+            audioGate.Release();
+        }
+    }
+
+    private void OnAudioFailed(PhoneController source, Exception error)
+    {
+        if (controller != source) return;
+        StopAudioDisplay();
+        SetAudioStatus(() => DescribeAudioError(error));
+    }
+
+    private string DescribeAudioError(Exception e) =>
+        e is PhoneException ? DescribeError(e) : localizer.Format("Audio_PlaybackFailed", e.Message);
+
+    private void StopAudioDisplay()
+    {
+        levelTimer.Stop();
+        IsAudioActive = false;
+        AudioLevel = 0;
+        SetAudioStatus(() => "");
+    }
+
+    private void UpdateAudioLevel()
+    {
+        var peak = controller?.TakeAudioPeak() ?? 0;
+        var level = peak <= 0 ? 0 : Math.Clamp((20 * Math.Log10(peak) + 60) / 60, 0, 1);
+        // Fast attack, slow release, like a usual level meter.
+        AudioLevel = Math.Max(level, AudioLevel * 0.75);
+    }
+
+    private void LoadAudioDevices(string? selectedId)
+    {
+        IReadOnlyList<AudioOutputDevice> outputs;
+        try
+        {
+            outputs = AudioOutputs.List();
+        }
+        catch (Exception e)
+        {
+            Trace.TraceWarning($"Cannot list audio devices: {e.Message}");
+            outputs = [];
+        }
+        AudioDevices.Clear();
+        AudioDevices.Add(new AudioDeviceItem(null));
+        foreach (var output in outputs.OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase)) AudioDevices.Add(new AudioDeviceItem(output));
+        SelectedAudioDevice = AudioDevices.FirstOrDefault(d => d.Device?.Id == selectedId) ?? AudioDevices[0];
+    }
+
+    private void SetAudioStatus(Func<string> text)
+    {
+        audioStatus = text;
+        AudioStatusText = text();
     }
 
     private static string TransportName(PhoneTransport transport) => transport == PhoneTransport.Wifi ? "Wi-Fi" : "USB";
@@ -802,6 +1058,8 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         foreach (var item in Codecs) item.Refresh();
         foreach (var item in Languages) item.Refresh();
         Controls.RefreshTexts();
+        foreach (var item in AudioDevices) item.Refresh();
+        AudioStatusText = audioStatus();
         OnPropertyChanged(nameof(ConnectText));
         OnPropertyChanged(nameof(StreamText));
         OnPropertyChanged(nameof(QualityText));

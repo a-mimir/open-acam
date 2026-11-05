@@ -19,6 +19,7 @@ public sealed class PhoneConnection : IAsyncDisposable
     private readonly Lock pendingLock = new();
     private TaskCompletionSource<Capabilities>? pendingCapabilities;
     private TaskCompletionSource<StreamConfig>? pendingStart;
+    private TaskCompletionSource<AudioConfig>? pendingAudio;
     private Task? readLoop;
     private Task? pingLoop;
     private long lastReceivedTicks = Environment.TickCount64;
@@ -38,6 +39,8 @@ public sealed class PhoneConnection : IAsyncDisposable
 
     /// <summary>The phone's answer to <see cref="SetControlsAsync"/> and to every stream start.</summary>
     public event Action<ControlsState>? ControlsReceived;
+
+    public event Action<EncodedAudioFrame>? AudioFrameReceived;
 
     /// <summary>Errors not tied to a request, such as the camera failing mid-stream.</summary>
     public event Action<PhoneException>? ErrorReceived;
@@ -106,6 +109,18 @@ public sealed class PhoneConnection : IAsyncDisposable
 
     public Task RequestKeyframeAsync(CancellationToken cancellationToken) =>
         SendAsync(Message.Empty(MessageType.RequestKeyframe), cancellationToken);
+
+    /// <summary>Starts (or restarts) the phone's microphone. Returns the format of the frames that follow.</summary>
+    /// <exception cref="PhoneException"><see cref="ErrorCodes.MicrophoneDenied"/> or <see cref="ErrorCodes.AudioError"/>.</exception>
+    public async Task<AudioConfig> StartAudioAsync(AudioRequest request, CancellationToken cancellationToken)
+    {
+        var reply = NewPending(ref pendingAudio);
+        await SendAsync(Message.Json(MessageType.StartAudio, request), cancellationToken).ConfigureAwait(false);
+        return await reply.Task.WaitAsync(RequestTimeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task StopAudioAsync(CancellationToken cancellationToken) =>
+        SendAsync(Message.Empty(MessageType.StopAudio), cancellationToken);
 
     /// <summary>Changes the fields set in <paramref name="changes"/>; the phone answers with <see cref="ControlsReceived"/>.</summary>
     public Task SetControlsAsync(CameraControls changes, CancellationToken cancellationToken) =>
@@ -185,6 +200,12 @@ public sealed class PhoneConnection : IAsyncDisposable
             case MessageType.ControlsState:
                 ControlsReceived?.Invoke(message.ReadJson<ControlsState>());
                 break;
+            case MessageType.AudioConfig:
+                TakePending(ref pendingAudio)?.TrySetResult(message.ReadJson<AudioConfig>());
+                break;
+            case MessageType.AudioFrame:
+                AudioFrameReceived?.Invoke(MessageCodec.ParseAudioFrame(message));
+                break;
             case MessageType.Capabilities:
                 TakePending(ref pendingCapabilities)?.TrySetResult(message.ReadJson<Capabilities>());
                 break;
@@ -194,7 +215,8 @@ public sealed class PhoneConnection : IAsyncDisposable
             case MessageType.Error:
                 // An error answers the pending request if there is one; otherwise it concerns the running stream.
                 var error = ToException(message.ReadJson<ErrorMessage>());
-                if (TakePending(ref pendingStart) is { } start) start.TrySetException(error);
+                if (IsAudioError(error.Code) && TakePending(ref pendingAudio) is { } audio) audio.TrySetException(error);
+                else if (TakePending(ref pendingStart) is { } start) start.TrySetException(error);
                 else if (TakePending(ref pendingCapabilities) is { } capabilities) capabilities.TrySetException(error);
                 else ErrorReceived?.Invoke(error);
                 break;
@@ -279,7 +301,11 @@ public sealed class PhoneConnection : IAsyncDisposable
     {
         TakePending(ref pendingCapabilities)?.TrySetException(reason);
         TakePending(ref pendingStart)?.TrySetException(reason);
+        TakePending(ref pendingAudio)?.TrySetException(reason);
     }
 
     private static PhoneException ToException(ErrorMessage error) => new(error.Code, error.Message);
+
+    /// <summary>Errors about the microphone; they never concern the video stream.</summary>
+    public static bool IsAudioError(string code) => code is ErrorCodes.MicrophoneDenied or ErrorCodes.AudioError;
 }

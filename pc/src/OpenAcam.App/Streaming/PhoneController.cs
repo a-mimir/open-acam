@@ -2,6 +2,7 @@ using OpenAcam.Core.Connection;
 using OpenAcam.Core.Protocol;
 using OpenAcam.Core.Video;
 using OpenAcam.Media.Windows;
+using OpenAcam.Media.Windows.Audio;
 
 namespace OpenAcam.App.Streaming;
 
@@ -13,6 +14,8 @@ public sealed class PhoneController : IAsyncDisposable
 {
     private readonly IPhoneLink link;
     private readonly VideoReceiver receiver;
+    private readonly Lock audioLock = new();
+    private WasapiAudioPlayer? player;
 
     private PhoneController(IPhoneLink link, Capabilities capabilities)
     {
@@ -27,7 +30,15 @@ public sealed class PhoneController : IAsyncDisposable
         var connection = link.Connection;
         connection.VideoConfigReceived += receiver.Configure;
         connection.FrameReceived += receiver.Enqueue;
-        connection.ErrorReceived += error => StreamFailed?.Invoke(error);
+        connection.ErrorReceived += error =>
+        {
+            if (PhoneConnection.IsAudioError(error.Code)) AudioFailed?.Invoke(error);
+            else StreamFailed?.Invoke(error);
+        };
+        connection.AudioFrameReceived += frame =>
+        {
+            lock (audioLock) player?.Enqueue(frame.Data.Span);
+        };
         connection.ControlsReceived += state => ControlsReceived?.Invoke(state);
         connection.Disconnected += reason => Disconnected?.Invoke(reason);
     }
@@ -50,6 +61,9 @@ public sealed class PhoneController : IAsyncDisposable
     public event Action<ControlsState>? ControlsReceived;
 
     public event Action<Exception?>? Disconnected;
+
+    /// <summary>The phone microphone or the local playback failed; the video is not affected.</summary>
+    public event Action<Exception>? AudioFailed;
 
     /// <summary>Reads the phone's cameras over a fresh link; the controller owns the link, also when this fails.</summary>
     public static async Task<PhoneController> CreateAsync(IPhoneLink link, CancellationToken cancellationToken)
@@ -75,10 +89,43 @@ public sealed class PhoneController : IAsyncDisposable
     public Task SetControlsAsync(CameraControls changes, CancellationToken cancellationToken) =>
         link.Connection.SetControlsAsync(changes, cancellationToken);
 
+    /// <summary>Starts (or restarts) the phone microphone and plays it on <paramref name="deviceId"/> (null: default device).</summary>
+    public async Task StartAudioAsync(bool noiseSuppression, string? deviceId, CancellationToken cancellationToken)
+    {
+        var format = await link.Connection.StartAudioAsync(new AudioRequest(noiseSuppression), cancellationToken);
+        var next = new WasapiAudioPlayer(format, deviceId);
+        next.Failed += e => AudioFailed?.Invoke(e);
+        ReplacePlayer(next);
+    }
+
+    public async Task StopAudioAsync(CancellationToken cancellationToken)
+    {
+        ReplacePlayer(null);
+        await link.Connection.StopAudioAsync(cancellationToken);
+    }
+
+    /// <summary>Peak level since the last call, from 0 to 1.</summary>
+    public float TakeAudioPeak()
+    {
+        lock (audioLock) return player?.TakePeak() ?? 0;
+    }
+
     public async ValueTask DisposeAsync()
     {
+        ReplacePlayer(null);
         await link.DisposeAsync();
         receiver.Dispose();
+    }
+
+    private void ReplacePlayer(WasapiAudioPlayer? next)
+    {
+        WasapiAudioPlayer? previous;
+        lock (audioLock)
+        {
+            previous = player;
+            player = next;
+        }
+        previous?.Dispose();
     }
 
     private static IVideoDecoder CreateDecoder(VideoConfig config)

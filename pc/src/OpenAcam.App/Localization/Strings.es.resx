@@ -15,7 +15,7 @@
   <data name="VirtualCamera_Starting" xml:space="preserve"><value>Iniciando…</value></data>
   <data name="VirtualCamera_Ready" xml:space="preserve"><value>Elige "OpenACam" en OBS, tu navegador o tu app de videollamadas.</value></data>
   <data name="VirtualCamera_InUse" xml:space="preserve"><value>En uso por {0} app(s).</value></data>
-  <data name="VirtualCamera_NotInstalled" xml:space="preserve"><value>No está instalada. Ejecuta pc\scripts\install-virtual-camera.ps1 (pide permisos de administrador).</value></data>
+  <data name="VirtualCamera_NotInstalled" xml:space="preserve"><value>No está instalada. Reinstala OpenACam (desde el código fuente: ejecuta pc\scripts\install-virtual-camera.ps1).</value></data>
   <data name="VirtualCamera_AccessDenied" xml:space="preserve"><value>Windows no puede cargar la cámara virtual. Reinstálala con install-virtual-camera.ps1.</value></data>
   <data name="VirtualCamera_Failed" xml:space="preserve"><value>La cámara virtual no pudo iniciar ({0}).</value></data>
 
@@ -49,7 +49,6 @@
   <data name="Rotate" xml:space="preserve"><value>Rotar</value></data>
   <data name="Mirror" xml:space="preserve"><value>Espejo</value></data>
   <data name="Preview_Empty" xml:space="preserve"><value>Aún no hay video. Conecta el teléfono y presiona Iniciar.</value></data>
-  <data name="Stats" xml:space="preserve"><value>{0:F1} fps recibidos · {1:F1} fps mostrados · {2:F1} Mbps · decodificación {3:F1} ms · {4} descartados</value></data>
 
   <data name="Language_System" xml:space="preserve"><value>Predeterminado del sistema</value></data>
 
@@ -72,7 +71,7 @@
   <data name="Error_camera_error" xml:space="preserve"><value>Falló la cámara del teléfono ({0}). Mantén el teléfono desbloqueado e inténtalo de nuevo.</value></data>
   <data name="Error_encoder_error" xml:space="preserve"><value>Falló el codificador de video del teléfono ({0}).</value></data>
   <data name="Error_internal" xml:space="preserve"><value>La app del teléfono tuvo un error interno ({0}).</value></data>
-  <data name="Error_app_not_installed" xml:space="preserve"><value>OpenACam no está instalada en el teléfono.</value></data>
+  <data name="Error_app_not_installed" xml:space="preserve"><value>OpenACam no está instalada en el teléfono. Instálala con el botón de arriba, o con el APK de la carpeta de OpenACam.</value></data>
   <data name="Error_server_not_responding" xml:space="preserve"><value>La app del teléfono no respondió. Abre OpenACam en el teléfono, mantenlo desbloqueado e inténtalo de nuevo.</value></data>
   <data name="Error_connection_lost" xml:space="preserve"><value>Se perdió la conexión con el teléfono.</value></data>
   <data name="Error_pin_required" xml:space="preserve"><value>Escribe el PIN que aparece en el teléfono para emparejarlo con este PC.</value></data>
@@ -107,4 +106,37 @@
   <data name="Awb_shade" xml:space="preserve"><value>Sombra</value></data>
   <data name="Antibanding_auto" xml:space="preserve"><value>Automático</value></data>
   <data name="Antibanding_off" xml:space="preserve"><value>Apagado</value></data>
+  <data name="Device_Forget" xml:space="preserve"><value>Olvidar este teléfono</value></data>
+  <data name="Status_Forgotten" xml:space="preserve"><value>Se olvidó {0}. Para volver a emparejarlo hace falta el PIN que muestra el teléfono.</value></data>
+  <data name="Section_Audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Audio_Enabled" xml:space="preserve"><value>Usar el micrófono del teléfono</value></data>
+  <data name="Audio_Output" xml:space="preserve"><value>Reproducir en</value></data>
+  <data name="Audio_DefaultDevice" xml:space="preserve"><value>Dispositivo de reproducción predeterminado</value></data>
+  <data name="Audio_NoiseSuppression" xml:space="preserve"><value>Reducir el ruido de fondo</value></data>
+  <data name="Audio_Playing" xml:space="preserve"><value>Reproduciendo en {0}.</value></data>
+  <data name="Audio_PlaybackFailed" xml:space="preserve"><value>No se puede reproducir el audio en este dispositivo ({0}).</value></data>
+  <data name="Audio_Help" xml:space="preserve"><value>OBS: agrega una fuente &quot;Captura de audio de aplicación&quot; para OpenACam. Llamadas y navegadores: reproduce en un cable virtual como VB-CABLE (&quot;CABLE Input&quot;) y elige &quot;CABLE Output&quot; como micrófono en esa app.</value></data>
+  <data name="Error_microphone_denied" xml:space="preserve"><value>La app del teléfono no tiene permiso de micrófono. Permítelo en la configuración del teléfono (Aplicaciones, OpenACam, Permisos) y vuelve a iniciar el servidor.</value></data>
+  <data name="Error_audio_error" xml:space="preserve"><value>Falló el micrófono del teléfono ({0}).</value></data>
+  <data name="App_Tagline" xml:space="preserve"><value>Tu teléfono como webcam</value></data>
+  <data name="Phone_Connected" xml:space="preserve"><value>Conectado</value></data>
+  <data name="Tab_Stream" xml:space="preserve"><value>Video</value></data>
+  <data name="Tab_Camera" xml:space="preserve"><value>Cámara</value></data>
+  <data name="Section_Image" xml:space="preserve"><value>Imagen</value></data>
+  <data name="Preview_Live" xml:space="preserve"><value>EN VIVO</value></data>
+  <data name="Preview_MicOn" xml:space="preserve"><value>Micrófono</value></data>
+  <data name="Connect_Title" xml:space="preserve"><value>Conecta tu teléfono</value></data>
+  <data name="Connect_Step1" xml:space="preserve"><value>Abre OpenACam en el teléfono.</value></data>
+  <data name="Connect_Step2" xml:space="preserve"><value>Conéctalo por USB con la depuración USB activada, o activa las conexiones por Wi-Fi en su configuración.</value></data>
+  <data name="Connect_Step3" xml:space="preserve"><value>Elígelo a la izquierda y presiona Conectar. La primera conexión por Wi-Fi pide el PIN que muestra el teléfono.</value></data>
+  <data name="Stats_Received" xml:space="preserve"><value>Recibidos</value></data>
+  <data name="Stats_Decoded" xml:space="preserve"><value>Mostrados</value></data>
+  <data name="Stats_Bitrate" xml:space="preserve"><value>Tasa de bits</value></data>
+  <data name="Stats_DecodeTime" xml:space="preserve"><value>Decodificación</value></data>
+  <data name="Stats_Dropped" xml:space="preserve"><value>Descartados</value></data>
+  <data name="Controls_Unavailable" xml:space="preserve"><value>Inicia el video para ajustar la cámara.</value></data>
+  <data name="Phone_InstallApp" xml:space="preserve"><value>Instalar OpenACam en el teléfono</value></data>
+  <data name="Status_InstallingApp" xml:space="preserve"><value>Instalando OpenACam en el teléfono… Si el teléfono pide permitir la instalación, acéptala.</value></data>
+  <data name="Error_install_failed" xml:space="preserve"><value>No se pudo instalar la app del teléfono ({0}).</value></data>
+  <data name="Error_install_incompatible" xml:space="preserve"><value>El teléfono tiene otra compilación de OpenACam. Desinstálala en el teléfono y vuelve a intentarlo.</value></data>
 </root>

@@ -1,10 +1,12 @@
 package dev.openacam.streaming
 
+import android.Manifest
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -12,6 +14,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
 import dev.openacam.camera.CameraCatalogReader
 import dev.openacam.protocol.Protocol
@@ -22,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -89,10 +93,12 @@ class StreamingService : Service() {
         PreferenceManager.getDefaultSharedPreferences(this).registerOnSharedPreferenceChangeListener(preferenceListener)
         updateWifiServer()
         statusJob = scope.launch {
-            StreamingState.status.collect { status ->
+            combine(StreamingState.status, StreamingState.microphone, ::Pair).collect { (status, microphone) ->
                 if (status == StreamingStatus.Stopped) return@collect
-                getSystemService(NotificationManager::class.java)
-                    .notify(StreamingNotifications.NOTIFICATION_ID, StreamingNotifications.build(this@StreamingService, status))
+                getSystemService(NotificationManager::class.java).notify(
+                    StreamingNotifications.NOTIFICATION_ID,
+                    StreamingNotifications.build(this@StreamingService, status, microphone),
+                )
                 updateLocks(status)
             }
         }
@@ -200,8 +206,13 @@ class StreamingService : Service() {
         }
     }
 
-    private fun foregroundServiceType(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0
+    /** Android 11+ only lets a foreground service record if its type includes the microphone. */
+    private fun foregroundServiceType(): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0
+        val microphone = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        return ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or
+            if (microphone) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+    }
 
     companion object {
         const val ACTION_STOP = "dev.openacam.action.STOP"

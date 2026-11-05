@@ -7,14 +7,25 @@
 
     <!-- Main screen -->
     <string name="main_tagline">Usa tu celular como webcam para tu PC.</string>
-    <string name="main_status_stopped">El servidor está apagado. Enciéndelo para que el PC pueda conectarse.</string>
-    <string name="main_status_listening">Esperando al PC. Elige este celular en OpenACam en el PC y presiona Conectar.</string>
-    <string name="main_status_connected">Conectado a %1$s por %2$s.</string>
-    <string name="main_status_streaming">Transmitiendo a %1$s por %2$s: %3$s</string>
+    <string name="main_chip_off">Servidor apagado</string>
+    <string name="main_chip_on">Servidor encendido</string>
+    <string name="main_chip_connected">Conectado</string>
+    <string name="main_chip_live">EN VIVO</string>
+    <string name="main_title_stopped">El servidor está apagado</string>
+    <string name="main_title_listening">Esperando al PC</string>
+    <string name="main_title_connected">Conectado a %1$s</string>
+    <string name="main_title_streaming">Transmitiendo a %1$s</string>
+    <string name="main_body_stopped">Enciéndelo para que el PC pueda conectarse.</string>
+    <string name="main_body_listening">Elige este celular en OpenACam en el PC y presiona Conectar.</string>
+    <string name="main_body_connected">Por %1$s. El PC elige la cámara e inicia el video.</string>
+    <string name="main_body_streaming">%1$s por %2$s</string>
+    <string name="main_pin_label">PIN para emparejar un PC nuevo</string>
     <string name="main_wifi_disabled">Las conexiones por WiFi están apagadas. Puedes activarlas en Configuración.</string>
     <string name="main_wifi_no_network">Las conexiones por WiFi están activadas, pero el teléfono no está conectado a una red WiFi.</string>
-    <string name="main_wifi_listening">WiFi: %1$s · PIN para emparejar un PC nuevo: %2$s</string>
     <string name="main_wifi_failed">No se pudo iniciar el servidor WiFi (%1$s).</string>
+    <string name="main_preview_unavailable">El teléfono no puede mostrar la vista previa con esta resolución o frecuencia de cuadros.</string>
+    <string name="main_black_hint">Transmitiendo · toca para ver la app</string>
+    <string name="main_microphone_on">El PC está usando el micrófono del teléfono.</string>
     <string name="main_camera_permission_needed">OpenACam necesita el permiso de cámara para transmitir.</string>
     <string name="action_start_server">Iniciar servidor</string>
     <string name="action_stop_server">Detener servidor</string>
@@ -27,6 +38,7 @@
     <string name="notification_listening">Esperando al PC</string>
     <string name="notification_connected">Conectado a %1$s (%2$s)</string>
     <string name="notification_streaming">Transmitiendo %1$s (%2$s)</string>
+    <string name="notification_with_microphone">%1$s · micrófono encendido</string>
     <string name="notification_action_stop">Detener</string>
 
     <!-- Settings -->
@@ -34,6 +46,11 @@
     <string name="pref_category_general">General</string>
     <string name="pref_language_title">Idioma</string>
     <string name="language_system">Predeterminado del sistema</string>
+    <string name="pref_category_streaming">Transmisión</string>
+    <string name="pref_screen_title">Pantalla durante la transmisión</string>
+    <string name="screen_mode_off">Se apaga como siempre</string>
+    <string name="screen_mode_black">Negra, siempre encendida</string>
+    <string name="screen_mode_preview">Vista previa de la cámara</string>
     <string name="pref_category_connections">Conexiones</string>
     <string name="pref_wifi_title">Permitir conexiones por WiFi</string>
     <string name="pref_wifi_summary">Los PC de la misma red pueden conectarse escribiendo el PIN que aparece en la pantalla principal. El video va cifrado.</string>

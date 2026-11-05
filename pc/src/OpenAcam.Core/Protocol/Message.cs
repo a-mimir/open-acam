@@ -60,7 +60,18 @@ public static class MessageCodec
         var ptsUs = BinaryPrimitives.ReadInt64BigEndian(message.Payload);
         return new EncodedVideoFrame(ptsUs, (FrameFlags)message.Flags, message.Payload.AsMemory(sizeof(long)));
     }
+
+    /// <summary>Splits an AUDIO_FRAME payload into its capture time and samples.</summary>
+    public static EncodedAudioFrame ParseAudioFrame(Message message)
+    {
+        if (message.Payload.Length < sizeof(long)) throw new ProtocolException("AUDIO_FRAME payload is too short");
+        var ptsUs = BinaryPrimitives.ReadInt64BigEndian(message.Payload);
+        return new EncodedAudioFrame(ptsUs, message.Payload.AsMemory(sizeof(long)));
+    }
 }
+
+/// <summary>10 ms of PCM samples as received from the phone, in the format of the last <see cref="AudioConfig"/>.</summary>
+public sealed record EncodedAudioFrame(long PtsUs, ReadOnlyMemory<byte> Data);
 
 /// <summary>A compressed frame as received from the phone.</summary>
 public sealed record EncodedVideoFrame(long PtsUs, FrameFlags Flags, ReadOnlyMemory<byte> Data)

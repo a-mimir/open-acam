@@ -58,7 +58,7 @@ public sealed class VideoView : Control
         if (Interlocked.Exchange(ref presentQueued, 1) == 0) Dispatcher.UIThread.Post(Present, DispatcherPriority.Render);
     }
 
-    /// <summary>Removes the last frame, showing an empty (black) view.</summary>
+    /// <summary>Removes the last frame; the view is transparent, so what is behind it shows.</summary>
     public void Clear()
     {
         Interlocked.Exchange(ref pending, null)?.Return();
@@ -70,7 +70,6 @@ public sealed class VideoView : Control
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
-        context.FillRectangle(Brushes.Black, bounds);
         if (bitmap is null || bounds.Width <= 0 || bounds.Height <= 0) return;
 
         var source = new Rect(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height);

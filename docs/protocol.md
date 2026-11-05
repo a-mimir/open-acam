@@ -48,8 +48,10 @@ All integers are big-endian. Every message has an 8-byte header followed by the 
 | `0x0A` | `PING` | both | `{"t":<sender monotonic ms>}` |
 | `0x0B` | `PONG` | both | echoes the `PING` payload |
 | `0x0C` | `CONTROLS_STATE` | phone → PC | available controls and their current values, see [Camera controls](#camera-controls) |
+| `0x0D` | `START_AUDIO` | PC → phone | `{"noiseSuppression":true}`, see [Audio](#audio) |
+| `0x0E` | `STOP_AUDIO` | PC → phone | `{}` |
 
-`ERROR.code` values: `busy`, `unsupported_version`, `auth_failed`, `pin_required`, `invalid_pin`, `invalid_config`, `camera_error`, `encoder_error`, `internal`. `message` is English, for logs only; the PC maps `code` to a localized text.
+`ERROR.code` values: `busy`, `unsupported_version`, `auth_failed`, `pin_required`, `invalid_pin`, `invalid_config`, `camera_error`, `encoder_error`, `microphone_denied`, `audio_error`, `internal`. `message` is English, for logs only; the PC maps `code` to a localized text.
 
 `HELLO_ACK.phoneId` is a random id generated once per phone installation. `pairingToken` is only present right after a successful PIN pairing.
 
@@ -103,8 +105,8 @@ All integers are big-endian. Every message has an 8-byte header followed by the 
 | `0x20` | `VIDEO_CONFIG` | phone → PC | JSON: `{"codec":"h264","width":1280,"height":720,"fps":60,"rotation":0}` |
 | `0x21` | `VIDEO_FRAME` | phone → PC | `ptsUs` (i64) followed by the frame data |
 | `0x22` | `REQUEST_KEYFRAME` | PC → phone | JSON `{}` |
-| `0x30` | `AUDIO_CONFIG` | phone → PC | reserved (phase 5) |
-| `0x31` | `AUDIO_FRAME` | phone → PC | reserved (phase 5) |
+| `0x30` | `AUDIO_CONFIG` | phone → PC | JSON: `{"codec":"pcm_s16le","sampleRate":48000,"channels":1,"noiseSuppression":true}` |
+| `0x31` | `AUDIO_FRAME` | phone → PC | `ptsUs` (i64) followed by the samples |
 
 `VIDEO_FRAME` flags:
 
@@ -179,6 +181,18 @@ The phone answers every `SET_CONTROLS`, and every `START_STREAM` after `VIDEO_CO
 - `available` lists what this camera and stream allow; a missing field (or `false`) means the control cannot be used. Constrained high-speed streams (H.264 above 30 fps on the reference phone) only allow `exposureCompensation`, `aeLock`, `awbLock` and `zoom`.
 - `values` are the effective values: requests the camera cannot honor are clamped or ignored. `iso`, `exposureTimeNs` and `focusDistance` appear once they are set.
 - `measured` holds the latest values reported by the camera (what auto exposure and autofocus chose). It is absent before the first frame.
+
+## Audio
+
+The phone's microphone, independent of the video: `START_AUDIO` works with or without a running video stream.
+
+1. The PC sends `START_AUDIO`. The phone answers `AUDIO_CONFIG`, then `AUDIO_FRAME` messages; or `ERROR` with `microphone_denied` (the app lacks the microphone permission) or `audio_error` (the microphone cannot be opened). Sending `START_AUDIO` again restarts the capture with the new options.
+2. `STOP_AUDIO`, or closing the connection, stops the capture.
+
+- `noiseSuppression: true` records through the phone's voice processing (noise suppression, and echo cancellation and gain control where the phone applies them); `false` records the plain microphone, tuned for video recording.
+- `pcm_s16le`: signed 16-bit **little-endian** PCM (unlike the big-endian headers), channels interleaved. Each `AUDIO_FRAME` carries 10 ms (480 samples per channel at 48 kHz).
+- `ptsUs` is the capture time of the first sample, in microseconds of the phone's boot-time clock. In protocol version 1 the PC plays audio and video as they arrive and does not align them by timestamp.
+- The phone queues at most 200 ms of audio for sending and drops the oldest frames beyond that.
 
 ## WiFi pairing
 

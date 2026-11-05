@@ -19,6 +19,22 @@
 
     <PreferenceCategory
         app:iconSpaceReserved="false"
+        app:title="@string/pref_category_streaming">
+
+        <!-- Key must match StreamingSettings.KEY_SCREEN_MODE -->
+        <ListPreference
+            app:defaultValue="off"
+            app:entries="@array/screen_mode_entries"
+            app:entryValues="@array/screen_mode_values"
+            app:iconSpaceReserved="false"
+            app:key="screen_mode"
+            app:title="@string/pref_screen_title"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
         app:title="@string/pref_category_connections">
 
         <!-- Key must match StreamingSettings.KEY_WIFI_ENABLED -->

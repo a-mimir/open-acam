@@ -77,6 +77,37 @@ class OutboxTest {
         assertNull(outbox.take())
     }
 
+    @Test
+    fun audioGoesAfterControlAndBeforeVideo() {
+        outbox.enableVideo(interFrameCodec = false)
+        outbox.enableAudio()
+        outbox.sendVideo(frame(1, keyframe = true))
+        outbox.sendAudio(AudioFrame(2, ByteArray(960)))
+        outbox.sendControl(Message.empty(MessageType.PING))
+
+        assertTrue(outbox.take() is Outbox.Item.Control)
+        assertEquals(2L, (outbox.take() as Outbox.Item.Audio).frame.ptsUs)
+        assertEquals(1L, nextVideoPts())
+    }
+
+    @Test
+    fun audioIsIgnoredUntilEnabled() {
+        outbox.sendAudio(AudioFrame(1, ByteArray(1)))
+        outbox.enableAudio()
+        outbox.sendAudio(AudioFrame(2, ByteArray(1)))
+
+        assertEquals(2L, (outbox.take() as Outbox.Item.Audio).frame.ptsUs)
+    }
+
+    @Test
+    fun audioOverflowKeepsTheNewestFrames() {
+        val small = Outbox(maxQueuedFrames = 2, maxQueuedAudio = 3)
+        small.enableAudio()
+        (1L..5L).forEach { small.sendAudio(AudioFrame(it, ByteArray(1))) }
+
+        assertEquals(listOf(3L, 4L, 5L), List(3) { (small.take() as Outbox.Item.Audio).frame.ptsUs })
+    }
+
     private fun frame(ptsUs: Long, keyframe: Boolean = false) =
         EncodedFrame(ptsUs, if (keyframe) FrameFlags.KEYFRAME else 0, ByteArray(1))
 

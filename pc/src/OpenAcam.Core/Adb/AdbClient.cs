@@ -11,6 +11,8 @@ public sealed class AdbClient(string adbPath)
     private const string StartServerExtra = "dev.openacam.extra.START_SERVER";
 
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(15);
+    /// <summary>Copying the APK takes seconds, but some phones (EMUI, MIUI) ask the user to confirm the install.</summary>
+    private static readonly TimeSpan InstallTimeout = TimeSpan.FromMinutes(2);
     private readonly SemaphoreSlim serverStart = new(1, 1);
     private bool serverStarted;
 
@@ -50,7 +52,26 @@ public sealed class AdbClient(string adbPath)
         result.ThrowOnFailure("am start");
     }
 
-    private async Task<AdbResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    /// <summary>Installs (or updates) the phone app from <paramref name="apkPath"/>.</summary>
+    /// <exception cref="PhoneException">
+    /// <see cref="ErrorCodes.InstallIncompatible"/> when the phone has the app signed with another key,
+    /// <see cref="ErrorCodes.InstallFailed"/> otherwise.
+    /// </exception>
+    public async Task InstallAppAsync(string serial, string apkPath, CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(["-s", serial, "install", "-r", apkPath], cancellationToken, InstallTimeout).ConfigureAwait(false);
+        var output = result.Output + result.Error;
+        if (result.ExitCode == 0 && output.Contains("Success", StringComparison.Ordinal)) return;
+        var failure = AdbOutputParser.ParseInstallFailure(output);
+        throw failure == "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+            ? new PhoneException(ErrorCodes.InstallIncompatible, $"{PhonePackage} on {serial} is signed with another key")
+            : new PhoneException(ErrorCodes.InstallFailed, failure ?? output.Trim());
+    }
+
+    private Task<AdbResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
+        RunAsync(arguments, cancellationToken, CommandTimeout);
+
+    private async Task<AdbResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken, TimeSpan commandTimeout)
     {
         await EnsureServerStartedAsync(cancellationToken).ConfigureAwait(false);
         var startInfo = new ProcessStartInfo(AdbPath)
@@ -64,7 +85,7 @@ public sealed class AdbClient(string adbPath)
 
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Cannot start adb");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(CommandTimeout);
+        timeout.CancelAfter(commandTimeout);
         try
         {
             var output = process.StandardOutput.ReadToEndAsync(timeout.Token);

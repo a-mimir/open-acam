@@ -10,6 +10,7 @@ import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.SessionConfiguration
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Log
 import android.util.Range
 import android.view.Surface
 import dev.openacam.camera.CameraCatalog
@@ -20,6 +21,7 @@ import dev.openacam.camera.OpenedCamera
 import dev.openacam.camera.OpenedSession
 import dev.openacam.camera.SessionKind
 import dev.openacam.camera.StreamPlan
+import dev.openacam.camera.VideoSize
 import dev.openacam.camera.applyControls
 import dev.openacam.camera.createSessionAsync
 import dev.openacam.camera.openCameraAsync
@@ -36,7 +38,10 @@ import kotlinx.coroutines.sync.withLock
 
 class PipelineException(val code: String, message: String) : Exception(message)
 
-/** Camera → encoder → [sink]. One pipeline per connected PC; [start] replaces any running stream. */
+/**
+ * Camera → encoder → [sink], plus an optional preview on the phone screen ([PhonePreview]).
+ * One pipeline per connected PC; [start] replaces any running stream.
+ */
 class StreamPipeline(
     context: Context,
     private val catalog: CameraCatalog,
@@ -55,8 +60,16 @@ class StreamPipeline(
     private var session: OpenedSession? = null
     private var surface: Surface? = null
     private var plan: StreamPlan? = null
+    private var controls = CameraControls()
+    private var available = ControlCapabilities()
     @Volatile private var h264: H264Encoder? = null
     private var mjpeg: MjpegEncoder? = null
+
+    /** Preview size for the running stream; null when it cannot feed one (high-speed, or the camera refused). */
+    private var previewSize: VideoSize? = null
+    /** The surface the screen offers, and the one in the current camera session. */
+    private var wantedPreview: PreviewTarget? = null
+    private var activePreview: PreviewTarget? = null
 
     /** What the camera reported for the latest frame (auto exposure and autofocus results). */
     @Volatile var measured: MeasuredValues? = null
@@ -83,15 +96,16 @@ class StreamPipeline(
         try {
             val opened = manager.openCameraAsync(plan.camera.id, cameraHandler) { onFailure(ErrorCode.CAMERA_ERROR, it) }
             camera = opened
-            val sessionType = when (plan.sessionKind) {
-                SessionKind.REGULAR -> SessionConfiguration.SESSION_REGULAR
-                SessionKind.HIGH_SPEED -> SessionConfiguration.SESSION_HIGH_SPEED
-            }
-            val openedSession = opened.device.createSessionAsync(surface, sessionType, cameraHandler)
-            session = openedSession
             this.surface = surface
             this.plan = plan
-            startRepeating(opened.device, openedSession.session, surface, plan, controls, available)
+            this.controls = controls
+            this.available = available
+            previewSize = if (plan.sessionKind == SessionKind.REGULAR) {
+                plan.camera.previewSizeFor(VideoSize(plan.config.width, plan.config.height))
+            } else {
+                null
+            }
+            openSessionLocked()
         } catch (e: CancellationException) {
             stopLocked()
             throw e
@@ -99,6 +113,7 @@ class StreamPipeline(
             stopLocked()
             throw PipelineException(ErrorCode.CAMERA_ERROR, e.message ?: e.javaClass.simpleName)
         }
+        publishPreviewInfo()
     }
 
     fun requestKeyframe() {
@@ -109,14 +124,33 @@ class StreamPipeline(
     suspend fun setControls(controls: CameraControls, available: ControlCapabilities): Boolean = mutex.withLock {
         val device = camera?.device ?: return@withLock false
         val running = session?.session ?: return@withLock false
-        val target = surface ?: return@withLock false
-        val current = plan ?: return@withLock false
         try {
-            startRepeating(device, running, target, current, controls, available)
+            startRepeating(device, running, controls, available)
+            this.controls = controls
+            this.available = available
             true
         } catch (e: Exception) {
             onFailure(ErrorCode.CAMERA_ERROR, "Cannot apply the camera controls: ${e.message}")
             false
+        }
+    }
+
+    /**
+     * Shows the stream on [target] (null: no preview). Adding or removing the preview recreates the camera
+     * session, which pauses the stream for a fraction of a second; the encoder keeps running.
+     */
+    suspend fun setPreview(target: PreviewTarget?) = mutex.withLock {
+        wantedPreview = target
+        // A surface of another size is ignored until the screen offers one for this stream.
+        val usable = target?.takeIf { it.size == previewSize }
+        if (session == null || previewSize == null || usable == activePreview) return@withLock
+        try {
+            closeSessionLocked()
+            openSessionLocked()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onFailure(ErrorCode.CAMERA_ERROR, "Cannot reconfigure the camera for the preview: ${e.message}")
         }
     }
 
@@ -156,18 +190,54 @@ class StreamPipeline(
         }
     }
 
-    private fun startRepeating(
-        device: CameraDevice,
-        session: CameraCaptureSession,
-        surface: Surface,
-        plan: StreamPlan,
-        controls: CameraControls,
-        available: ControlCapabilities,
-    ) {
+    /** Opens a session for the encoder, plus the wanted preview when it fits; falls back to no preview. */
+    private suspend fun openSessionLocked() {
+        val device = checkNotNull(camera).device
+        val output = checkNotNull(surface)
+        val current = checkNotNull(plan)
+        val sessionType = when (current.sessionKind) {
+            SessionKind.REGULAR -> SessionConfiguration.SESSION_REGULAR
+            SessionKind.HIGH_SPEED -> SessionConfiguration.SESSION_HIGH_SPEED
+        }
+        val preview = wantedPreview?.takeIf { it.size == previewSize && it.acquire() }
+        if (preview != null) {
+            try {
+                session = device.createSessionAsync(listOf(output, preview.surface), sessionType, cameraHandler)
+                activePreview = preview
+                startRepeating(device, checkNotNull(session).session, controls, available)
+                return
+            } catch (e: CancellationException) {
+                preview.unuse()
+                throw e
+            } catch (e: Exception) {
+                // Not every phone takes this pair of outputs; the stream matters more than the preview.
+                Log.w(TAG, "Session with preview $previewSize refused, streaming without it: ${e.message}")
+                session?.close()
+                session = null
+                activePreview = null
+                preview.unuse()
+                previewSize = null
+                publishPreviewInfo()
+            }
+        }
+        session = device.createSessionAsync(output, sessionType, cameraHandler)
+        startRepeating(device, checkNotNull(session).session, controls, available)
+    }
+
+    private suspend fun closeSessionLocked() {
+        session?.close()
+        session = null
+        activePreview?.unuse()
+        activePreview = null
+    }
+
+    private fun startRepeating(device: CameraDevice, session: CameraCaptureSession, controls: CameraControls, available: ControlCapabilities) {
+        val current = checkNotNull(plan)
         val request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
-            addTarget(surface)
-            set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(plan.fpsRange.lower, plan.fpsRange.upper))
-            applyControls(controls, available, plan.camera, plan)
+            addTarget(checkNotNull(surface))
+            activePreview?.let { addTarget(it.surface) }
+            set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(current.fpsRange.lower, current.fpsRange.upper))
+            applyControls(controls, available, current.camera, current)
         }.build()
         if (session is CameraConstrainedHighSpeedCaptureSession) {
             session.setRepeatingBurst(session.createHighSpeedRequestList(request), captureCallback, cameraHandler)
@@ -176,12 +246,17 @@ class StreamPipeline(
         }
     }
 
+    private fun publishPreviewInfo() {
+        val current = plan ?: return PhonePreview.publish(null)
+        PhonePreview.publish(PreviewInfo(previewSize, current.camera.sensorOrientation, current.camera.facing == "front"))
+    }
+
     /** Camera first, then the encoders, so the camera never writes into a released surface. */
     private suspend fun stopLocked() {
-        session?.close()
-        session = null
+        closeSessionLocked()
         surface = null
         plan = null
+        previewSize = null
         measured = null
         camera?.close()
         camera = null
@@ -189,5 +264,10 @@ class StreamPipeline(
         h264 = null
         mjpeg?.stop()
         mjpeg = null
+        PhonePreview.publish(null)
+    }
+
+    private companion object {
+        const val TAG = "StreamPipeline"
     }
 }

@@ -34,9 +34,13 @@ public enum MessageType : byte
     Ping = 0x0A,
     Pong = 0x0B,
     ControlsState = 0x0C,
+    StartAudio = 0x0D,
+    StopAudio = 0x0E,
     VideoConfig = 0x20,
     VideoFrame = 0x21,
     RequestKeyframe = 0x22,
+    AudioConfig = 0x30,
+    AudioFrame = 0x31,
 }
 
 /// <summary>Flags of <see cref="MessageType.VideoFrame"/>.</summary>
@@ -59,10 +63,14 @@ public static class ErrorCodes
     public const string InvalidConfig = "invalid_config";
     public const string CameraError = "camera_error";
     public const string EncoderError = "encoder_error";
+    public const string MicrophoneDenied = "microphone_denied";
+    public const string AudioError = "audio_error";
     public const string Internal = "internal";
 
     // Local to the PC.
     public const string AppNotInstalled = "app_not_installed";
+    public const string InstallFailed = "install_failed";
+    public const string InstallIncompatible = "install_incompatible";
     public const string ServerNotResponding = "server_not_responding";
     public const string ConnectionLost = "connection_lost";
     public const string WifiUnreachable = "wifi_unreachable";

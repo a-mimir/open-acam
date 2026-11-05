@@ -26,8 +26,12 @@ sealed interface WifiStatus {
 object StreamingState {
     private val mutableStatus = MutableStateFlow<StreamingStatus>(StreamingStatus.Stopped)
     private val mutableWifi = MutableStateFlow<WifiStatus>(WifiStatus.Disabled)
+    private val mutableMicrophone = MutableStateFlow(false)
     val status: StateFlow<StreamingStatus> = mutableStatus.asStateFlow()
     val wifi: StateFlow<WifiStatus> = mutableWifi.asStateFlow()
+
+    /** True while the PC records the phone's microphone. */
+    val microphone: StateFlow<Boolean> = mutableMicrophone.asStateFlow()
 
     fun update(status: StreamingStatus) {
         mutableStatus.value = status
@@ -36,40 +40,51 @@ object StreamingState {
     fun updateWifi(status: WifiStatus) {
         mutableWifi.value = status
     }
+
+    fun updateMicrophone(on: Boolean) {
+        mutableMicrophone.value = on
+    }
 }
 
 /** Localized descriptions of the streaming state. */
 object StatusText {
 
-    fun main(context: Context, status: StreamingStatus): String = when (status) {
-        StreamingStatus.Stopped -> context.getString(R.string.main_status_stopped)
-        StreamingStatus.Listening -> context.getString(R.string.main_status_listening)
-        is StreamingStatus.Connected ->
-            context.getString(R.string.main_status_connected, status.clientName, transportName(context, status.transport))
-        is StreamingStatus.Streaming -> context.getString(
-            R.string.main_status_streaming,
-            status.clientName,
-            transportName(context, status.transport),
-            summary(context, status.config),
-        )
+    /** The heading of the main screen's status card. */
+    fun title(context: Context, status: StreamingStatus): String = when (status) {
+        StreamingStatus.Stopped -> context.getString(R.string.main_title_stopped)
+        StreamingStatus.Listening -> context.getString(R.string.main_title_listening)
+        is StreamingStatus.Connected -> context.getString(R.string.main_title_connected, status.clientName)
+        is StreamingStatus.Streaming -> context.getString(R.string.main_title_streaming, status.clientName)
     }
 
-    fun notification(context: Context, status: StreamingStatus): String = when (status) {
-        StreamingStatus.Stopped, StreamingStatus.Listening -> context.getString(R.string.notification_listening)
-        is StreamingStatus.Connected ->
-            context.getString(R.string.notification_connected, status.clientName, transportName(context, status.transport))
-        is StreamingStatus.Streaming -> context.getString(
-            R.string.notification_streaming,
-            summary(context, status.config),
-            transportName(context, status.transport),
-        )
+    /** The line under [title]. */
+    fun body(context: Context, status: StreamingStatus): String = when (status) {
+        StreamingStatus.Stopped -> context.getString(R.string.main_body_stopped)
+        StreamingStatus.Listening -> context.getString(R.string.main_body_listening)
+        is StreamingStatus.Connected -> context.getString(R.string.main_body_connected, transportName(context, status.transport))
+        is StreamingStatus.Streaming ->
+            context.getString(R.string.main_body_streaming, summary(context, status.config), transportName(context, status.transport))
     }
 
-    /** What the main screen says about WiFi; the PIN is only shown on the phone's own screen. */
-    fun wifi(context: Context, status: WifiStatus, pin: String): String = when (status) {
+    fun notification(context: Context, status: StreamingStatus, microphone: Boolean): String {
+        val text = when (status) {
+            StreamingStatus.Stopped, StreamingStatus.Listening -> context.getString(R.string.notification_listening)
+            is StreamingStatus.Connected ->
+                context.getString(R.string.notification_connected, status.clientName, transportName(context, status.transport))
+            is StreamingStatus.Streaming -> context.getString(
+                R.string.notification_streaming,
+                summary(context, status.config),
+                transportName(context, status.transport),
+            )
+        }
+        return if (microphone) context.getString(R.string.notification_with_microphone, text) else text
+    }
+
+    /** Why the main screen shows no WiFi address and PIN; null while listening. */
+    fun wifiProblem(context: Context, status: WifiStatus): String? = when (status) {
         WifiStatus.Disabled -> context.getString(R.string.main_wifi_disabled)
         WifiStatus.NoNetwork -> context.getString(R.string.main_wifi_no_network)
-        is WifiStatus.Listening -> context.getString(R.string.main_wifi_listening, status.address, pin)
+        is WifiStatus.Listening -> null
         is WifiStatus.Failed -> context.getString(R.string.main_wifi_failed, status.reason)
     }
 

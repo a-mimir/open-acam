@@ -2,9 +2,92 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="OpenAcam.App.App"
              RequestedThemeVariant="Default">
-  <!-- "Default" follows the system light/dark theme. -->
+  <!-- "Default" follows the system light/dark theme. Tokens match the phone app; see docs/design.md. -->
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="OaBackground" Color="#13111C" />
+          <SolidColorBrush x:Key="OaSidebar" Color="#171522" />
+          <SolidColorBrush x:Key="OaSurface" Color="#1C1928" />
+          <SolidColorBrush x:Key="OaCardStroke" Color="#2F2A45" />
+          <SolidColorBrush x:Key="OaControl" Color="#252136" />
+          <SolidColorBrush x:Key="OaControlHover" Color="#2C2740" />
+          <SolidColorBrush x:Key="OaOutline" Color="#383250" />
+          <SolidColorBrush x:Key="OaSelected" Color="#2E2550" />
+          <SolidColorBrush x:Key="OaOnSelected" Color="#DCD2FF" />
+          <SolidColorBrush x:Key="OaText" Color="#EEEBF7" />
+          <SolidColorBrush x:Key="OaTextMuted" Color="#A7A1BD" />
+          <SolidColorBrush x:Key="OaLink" Color="#C4B5FD" />
+          <SolidColorBrush x:Key="OaConnected" Color="#5DD6A8" />
+          <SolidColorBrush x:Key="OaConnectedContainer" Color="#1E3A33" />
+          <SolidColorBrush x:Key="OaOnConnectedContainer" Color="#7EE2BE" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="OaBackground" Color="#F6F4FB" />
+          <SolidColorBrush x:Key="OaSidebar" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="OaSurface" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="OaCardStroke" Color="#E4DEF2" />
+          <SolidColorBrush x:Key="OaControl" Color="#EFEBF8" />
+          <SolidColorBrush x:Key="OaControlHover" Color="#E6E0F4" />
+          <SolidColorBrush x:Key="OaOutline" Color="#DCD5EC" />
+          <SolidColorBrush x:Key="OaSelected" Color="#E9E2FF" />
+          <SolidColorBrush x:Key="OaOnSelected" Color="#2B1B69" />
+          <SolidColorBrush x:Key="OaText" Color="#1D1930" />
+          <SolidColorBrush x:Key="OaTextMuted" Color="#5F5878" />
+          <SolidColorBrush x:Key="OaLink" Color="#6A4CD6" />
+          <SolidColorBrush x:Key="OaConnected" Color="#1F9D72" />
+          <SolidColorBrush x:Key="OaConnectedContainer" Color="#DDF5EC" />
+          <SolidColorBrush x:Key="OaOnConnectedContainer" Color="#11674A" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <!-- Theme independent: the accent gradient and the always-dark video area. -->
+      <LinearGradientBrush x:Key="OaAccentGradient" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0" Color="#8B6CF6" />
+        <GradientStop Offset="1" Color="#C084FC" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="OaAccentGradientHover" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0" Color="#9A7EF8" />
+        <GradientStop Offset="1" Color="#CB97FD" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="OaAccentGradientHorizontal" StartPoint="0%,50%" EndPoint="100%,50%">
+        <GradientStop Offset="0" Color="#8B6CF6" />
+        <GradientStop Offset="1" Color="#C084FC" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="OaOnGradient" Color="#170D2E" />
+      <SolidColorBrush x:Key="OaPreview" Color="#0C0B11" />
+      <SolidColorBrush x:Key="OaPreviewStroke" Color="#231F33" />
+      <SolidColorBrush x:Key="OaOnPreview" Color="#EEEBF7" />
+      <SolidColorBrush x:Key="OaOnPreviewMuted" Color="#A7A1BD" />
+      <SolidColorBrush x:Key="OaOverlayChip" Color="#C713111C" />
+      <SolidColorBrush x:Key="OaLive" Color="#FF7A93" />
+      <SolidColorBrush x:Key="OaOnLive" Color="#FFB3C1" />
+      <SolidColorBrush x:Key="OaStep" Color="#2E2550" />
+      <SolidColorBrush x:Key="OaOnStep" Color="#DCD2FF" />
+    </ResourceDictionary>
+  </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#8B6CF6" RegionColor="#13111C" ErrorText="#FF8A80"
+                               AltHigh="#13111C" AltLow="#13111C" AltMedium="#13111C" AltMediumHigh="#13111C" AltMediumLow="#13111C"
+                               BaseHigh="#EEEBF7" BaseLow="#383250" BaseMedium="#A7A1BD" BaseMediumHigh="#CFC9E3" BaseMediumLow="#6E6886"
+                               ChromeAltLow="#CFC9E3" ChromeBlackHigh="#000000" ChromeBlackLow="#CFC9E3" ChromeBlackMedium="#000000"
+                               ChromeBlackMediumLow="#000000" ChromeDisabledHigh="#383250" ChromeDisabledLow="#6E6886" ChromeGray="#A7A1BD"
+                               ChromeHigh="#4A4366" ChromeLow="#1C1928" ChromeMedium="#252136" ChromeMediumLow="#2A2540" ChromeWhite="#FFFFFF"
+                               ListLow="#252136" ListMedium="#2E2550" />
+        <ColorPaletteResources x:Key="Light" Accent="#6A4CD6" RegionColor="#F6F4FB" ErrorText="#B3261E"
+                               AltHigh="#FFFFFF" AltLow="#FFFFFF" AltMedium="#FFFFFF" AltMediumHigh="#FFFFFF" AltMediumLow="#FFFFFF"
+                               BaseHigh="#1D1930" BaseLow="#DCD5EC" BaseMedium="#5F5878" BaseMediumHigh="#3D3755" BaseMediumLow="#8E87A6"
+                               ChromeAltLow="#3D3755" ChromeBlackHigh="#000000" ChromeBlackLow="#DCD5EC" ChromeBlackMedium="#3D3755"
+                               ChromeBlackMediumLow="#8E87A6" ChromeDisabledHigh="#DCD5EC" ChromeDisabledLow="#8E87A6" ChromeGray="#8E87A6"
+                               ChromeHigh="#DCD5EC" ChromeLow="#F6F4FB" ChromeMedium="#EFEBF8" ChromeMediumLow="#F6F4FB" ChromeWhite="#FFFFFF"
+                               ListLow="#EFEBF8" ListMedium="#E9E2FF" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="/Styles/OpenAcam.axaml" />
   </Application.Styles>
 </Application>

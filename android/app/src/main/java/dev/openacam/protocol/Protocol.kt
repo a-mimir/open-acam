@@ -25,9 +25,13 @@ object MessageType {
     const val PING = 0x0A
     const val PONG = 0x0B
     const val CONTROLS_STATE = 0x0C
+    const val START_AUDIO = 0x0D
+    const val STOP_AUDIO = 0x0E
     const val VIDEO_CONFIG = 0x20
     const val VIDEO_FRAME = 0x21
     const val REQUEST_KEYFRAME = 0x22
+    const val AUDIO_CONFIG = 0x30
+    const val AUDIO_FRAME = 0x31
 }
 
 /** Flags of [MessageType.VIDEO_FRAME]. */
@@ -45,6 +49,8 @@ object ErrorCode {
     const val INVALID_CONFIG = "invalid_config"
     const val CAMERA_ERROR = "camera_error"
     const val ENCODER_ERROR = "encoder_error"
+    const val MICROPHONE_DENIED = "microphone_denied"
+    const val AUDIO_ERROR = "audio_error"
     const val INTERNAL = "internal"
 }
 

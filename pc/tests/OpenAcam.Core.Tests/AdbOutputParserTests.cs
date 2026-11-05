@@ -45,4 +45,14 @@ public class AdbOutputParserTests
     {
         Assert.Throws<FormatException>(() => AdbOutputParser.ParseForwardPort("error: no devices/emulators found"));
     }
+
+    [Theory]
+    [InlineData("Performing Streamed Install\nadb: failed to install app.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package dev.openacam signatures do not match newer version; ignoring!]",
+        "INSTALL_FAILED_UPDATE_INCOMPATIBLE")]
+    [InlineData("Failure [INSTALL_FAILED_USER_RESTRICTED]", "INSTALL_FAILED_USER_RESTRICTED")]
+    [InlineData("Performing Streamed Install\nSuccess", null)]
+    public void ReadsTheInstallFailureReason(string output, string? expected)
+    {
+        Assert.Equal(expected, AdbOutputParser.ParseInstallFailure(output));
+    }
 }

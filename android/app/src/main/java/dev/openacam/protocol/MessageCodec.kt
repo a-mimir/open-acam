@@ -50,6 +50,13 @@ object MessageCodec {
         output.write(frame.data)
     }
 
+    /** Writes an AUDIO_FRAME: the timestamp, then the PCM samples as they are (little-endian). */
+    fun writeAudioFrame(output: DataOutputStream, ptsUs: Long, data: ByteArray) {
+        writeHeader(output, MessageType.AUDIO_FRAME, 0, Long.SIZE_BYTES + data.size)
+        output.writeLong(ptsUs)
+        output.write(data)
+    }
+
     private fun writeHeader(output: DataOutputStream, type: Int, flags: Int, length: Int) {
         if (length > Protocol.MAX_PAYLOAD) throw ProtocolException("Payload too large: $length")
         output.writeByte(type)

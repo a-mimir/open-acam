@@ -3,6 +3,7 @@ using OpenAcam.App.Localization;
 using OpenAcam.Core.Adb;
 using OpenAcam.Core.Connection;
 using OpenAcam.Core.Protocol;
+using OpenAcam.Media.Windows.Audio;
 
 namespace OpenAcam.App.ViewModels;
 
@@ -49,7 +50,8 @@ public sealed class UsbDeviceItem(AdbDevice device) : DeviceItem
         AdbDeviceState.Unauthorized => localizer.Format("Device_Unauthorized", Device.DisplayName),
         AdbDeviceState.Offline => localizer.Format("Device_Offline", Device.DisplayName),
         AdbDeviceState.NoPermissions => localizer.Format("Device_NoPermissions", Device.DisplayName),
-        _ => localizer.Format("Device_Usb", Device.DisplayName),
+        // The serial only matters to tell devices apart while something is wrong with them.
+        _ => localizer.Format("Device_Usb", Device.Model ?? Device.Serial),
     };
 }
 
@@ -150,4 +152,12 @@ public sealed class ShutterItem(int denominator) : LocalizedItem
     public long ExposureTimeNs => 1_000_000_000L / Denominator;
 
     protected override string Describe(Localizer localizer) => localizer.Format("Shutter_Value", Denominator);
+}
+
+/// <summary>A playback device for the phone's audio; a null <see cref="Device"/> is the default device.</summary>
+public sealed class AudioDeviceItem(AudioOutputDevice? device) : LocalizedItem
+{
+    public AudioOutputDevice? Device { get; } = device;
+
+    protected override string Describe(Localizer localizer) => Device?.Name ?? localizer["Audio_DefaultDevice"];
 }

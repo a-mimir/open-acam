@@ -34,7 +34,24 @@ data class CameraInfo(
     val supportsContinuousVideoFocus: Boolean,
     val controls: ControlCapabilities = ControlCapabilities(),
     val zoomMethod: ZoomMethod = ZoomMethod(),
-)
+    /** Sizes a preview surface (SurfaceTexture) can take, for the phone screen. */
+    val previewSizes: List<VideoSize> = emptyList(),
+) {
+    /**
+     * A preview size for the phone screen: the stream's aspect ratio, at most 1280 wide, so the session
+     * stays within the guaranteed PREVIEW + RECORD combinations.
+     */
+    fun previewSizeFor(stream: VideoSize): VideoSize? {
+        val small = previewSizes.filter { it.width in 320..MAX_PREVIEW_WIDTH }
+        return small.filter { it.width.toLong() * stream.height == it.height.toLong() * stream.width }.maxByOrNull { it.width }
+            ?: small.firstOrNull { it == VideoSize(1280, 720) }
+            ?: small.maxByOrNull { it.width }
+    }
+
+    private companion object {
+        const val MAX_PREVIEW_WIDTH = 1280
+    }
+}
 
 /** What the phone can stream, read once when the server starts. */
 class CameraCatalog(

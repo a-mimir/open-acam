@@ -25,6 +25,10 @@ public sealed record AppSettings
     public int Rotation { get; set; }
     public bool Mirror { get; set; }
     public IReadOnlyList<PairedPhone> PairedPhones { get; set; } = [];
+    public bool AudioEnabled { get; set; }
+    /// <summary>Core Audio endpoint id of the playback device; null for the default device.</summary>
+    public string? AudioDeviceId { get; set; }
+    public bool NoiseSuppression { get; set; } = true;
     /// <summary>Camera controls per phone and camera (see <see cref="ControlsKey"/>), restored when a stream starts.</summary>
     public IReadOnlyDictionary<string, CameraControls> Controls { get; set; } = new Dictionary<string, CameraControls>();
 
