@@ -115,7 +115,9 @@
   <data name="Audio_NoiseSuppression" xml:space="preserve"><value>Reducir el ruido de fondo</value></data>
   <data name="Audio_Playing" xml:space="preserve"><value>Reproduciendo en {0}.</value></data>
   <data name="Audio_PlaybackFailed" xml:space="preserve"><value>No se puede reproducir el audio en este dispositivo ({0}).</value></data>
-  <data name="Audio_Help" xml:space="preserve"><value>OBS: agrega una fuente &quot;Captura de audio de aplicación&quot; para OpenACam. Llamadas y navegadores: reproduce en un cable virtual como VB-CABLE (&quot;CABLE Input&quot;) y elige &quot;CABLE Output&quot; como micrófono en esa app.</value></data>
+  <data name="Audio_Help" xml:space="preserve"><value>En la app donde lo quieras usar (Zoom, Discord, el navegador, OBS), elige como micrófono la otra punta del cable: &quot;CABLE Output&quot; en VB-CABLE.</value></data>
+  <data name="Audio_NeedsCable" xml:space="preserve"><value>Para usar el micrófono del teléfono en otras apps, Windows necesita un cable de audio virtual. Instala VB-CABLE (gratis) y OpenACam lo detecta solo.</value></data>
+  <data name="Audio_GetCable" xml:space="preserve"><value>Descargar VB-CABLE</value></data>
   <data name="Error_microphone_denied" xml:space="preserve"><value>La app del teléfono no tiene permiso de micrófono. Permítelo en la configuración del teléfono (Aplicaciones, OpenACam, Permisos) y vuelve a iniciar el servidor.</value></data>
   <data name="Error_audio_error" xml:space="preserve"><value>Falló el micrófono del teléfono ({0}).</value></data>
   <data name="App_Tagline" xml:space="preserve"><value>Tu teléfono como webcam</value></data>

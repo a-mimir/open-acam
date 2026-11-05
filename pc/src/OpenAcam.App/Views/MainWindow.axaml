@@ -270,29 +270,37 @@
             <StackPanel Spacing="14">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{l:Tr Audio_Enabled}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AudioEnabled}" AutomationProperties.Name="{l:Tr Audio_Enabled}" />
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AudioEnabled}" IsEnabled="{Binding HasVirtualCable}"
+                              AutomationProperties.Name="{l:Tr Audio_Enabled}" />
               </Grid>
-              <StackPanel Spacing="6">
-                <TextBlock Classes="label" Text="{l:Tr Audio_Output}" />
-                <ComboBox ItemsSource="{Binding AudioDevices}" SelectedItem="{Binding SelectedAudioDevice}"
-                          AutomationProperties.Name="{l:Tr Audio_Output}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:AudioDeviceItem">
-                      <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
+              <!-- Windows has no virtual microphone without a driver: the sound goes through a virtual cable. -->
+              <StackPanel Spacing="12" IsVisible="{Binding !HasVirtualCable}">
+                <TextBlock Classes="muted" Text="{l:Tr Audio_NeedsCable}" TextWrapping="Wrap" LineHeight="18" />
+                <Button Classes="wide" Content="{l:Tr Audio_GetCable}" Command="{Binding OpenCableDownloadCommand}" />
               </StackPanel>
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{l:Tr Audio_NoiseSuppression}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <ToggleSwitch Grid.Column="1" IsChecked="{Binding NoiseSuppression}" AutomationProperties.Name="{l:Tr Audio_NoiseSuppression}" />
-              </Grid>
-              <StackPanel Spacing="8" IsVisible="{Binding IsAudioActive}">
-                <ProgressBar Classes="level" Minimum="0" Maximum="1" Value="{Binding AudioLevel}" />
+              <StackPanel Spacing="14" IsVisible="{Binding HasVirtualCable}">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="label" Text="{l:Tr Audio_Output}" />
+                  <ComboBox ItemsSource="{Binding AudioDevices}" SelectedItem="{Binding SelectedAudioDevice}"
+                            AutomationProperties.Name="{l:Tr Audio_Output}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:AudioDeviceItem">
+                        <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{l:Tr Audio_NoiseSuppression}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding NoiseSuppression}" AutomationProperties.Name="{l:Tr Audio_NoiseSuppression}" />
+                </Grid>
+                <StackPanel Spacing="8" IsVisible="{Binding IsAudioActive}">
+                  <ProgressBar Classes="level" Minimum="0" Maximum="1" Value="{Binding AudioLevel}" />
+                </StackPanel>
+                <TextBlock Classes="muted" Text="{Binding AudioStatusText}"
+                           IsVisible="{Binding AudioStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Classes="muted" Text="{l:Tr Audio_Help}" LineHeight="18" />
               </StackPanel>
-              <TextBlock Classes="muted" Text="{Binding AudioStatusText}"
-                         IsVisible="{Binding AudioStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <TextBlock Classes="muted" Text="{l:Tr Audio_Help}" LineHeight="18" />
             </StackPanel>
           </Border>
 

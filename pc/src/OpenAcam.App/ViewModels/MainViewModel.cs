@@ -20,6 +20,7 @@ namespace OpenAcam.App.ViewModels;
 public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
 {
     private static readonly TimeSpan DevicePollInterval = TimeSpan.FromSeconds(2);
+    private const string CableDownloadUrl = "https://vb-audio.com/Cable/";
     private static readonly TimeSpan WifiBrowseInterval = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan WifiBrowseDuration = TimeSpan.FromSeconds(1.5);
     /// <summary>A phone that misses a few browses (lossy multicast) stays listed for this long.</summary>
@@ -32,6 +33,11 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     private readonly DispatcherTimer devicePoll = new() { Interval = DevicePollInterval };
     private readonly DispatcherTimer wifiBrowse = new() { Interval = WifiBrowseInterval };
     private readonly DispatcherTimer levelTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    /// <summary>Notices a virtual cable installed (or removed) while the app runs.</summary>
+    private readonly DispatcherTimer audioDevicePoll = new() { Interval = TimeSpan.FromSeconds(3) };
+    /// <summary>The output as saved in the settings (see <see cref="AppSettings.AudioDeviceId"/>).</summary>
+    private string? audioDeviceSetting;
+    private string? audioDevicesSignature;
     /// <summary>Audio start and stop requests run one at a time, in order.</summary>
     private readonly SemaphoreSlim audioGate = new(1, 1);
     private Func<string> audioStatus = () => "";
@@ -72,7 +78,8 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         SelectedLanguage = Languages.First(l => l.Language == Localizer.ParseLanguage(settings.Language));
         AudioEnabled = settings.AudioEnabled;
         NoiseSuppression = settings.NoiseSuppression;
-        LoadAudioDevices(settings.AudioDeviceId);
+        audioDeviceSetting = settings.AudioDeviceId;
+        LoadAudioDevices(force: true);
         updatingSelections = false;
 
         status = () => localizer[adb is null ? "Status_AdbMissing" : "Status_NoDevice"];
@@ -97,6 +104,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         wifiBrowse.Tick += async (_, _) => await BrowseWifiAsync();
         statsTimer.Tick += (_, _) => UpdateStats();
         levelTimer.Tick += (_, _) => UpdateAudioLevel();
+        audioDevicePoll.Tick += (_, _) => LoadAudioDevices(force: false);
         restartTimer.Tick += async (_, _) =>
         {
             restartTimer.Stop();
@@ -114,6 +122,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         }
         wifiBrowse.Start();
         _ = BrowseWifiAsync();
+        audioDevicePoll.Start();
     }
 
     /// <summary>Raised on the decoding thread. The handler owns the frame and must dispose it.</summary>
@@ -144,6 +153,10 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     /// <summary>Plays the phone's microphone on the PC while connected.</summary>
     [ObservableProperty]
     public partial bool AudioEnabled { get; set; }
+
+    /// <summary>A virtual audio cable is installed; without one the microphone option is off and disabled.</summary>
+    [ObservableProperty]
+    public partial bool HasVirtualCable { get; set; }
 
     [ObservableProperty]
     public partial AudioDeviceItem? SelectedAudioDevice { get; set; }
@@ -300,6 +313,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         devicePoll.Stop();
         wifiBrowse.Stop();
         levelTimer.Stop();
+        audioDevicePoll.Stop();
         statsTimer.Stop();
         restartTimer.Stop();
         localizer.LanguageChanged -= OnLanguageChanged;
@@ -310,9 +324,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
     [RelayCommand]
     private async Task RefreshDevicesAsync()
     {
-        updatingSelections = true;
-        LoadAudioDevices(SelectedAudioDevice?.Device?.Id);
-        updatingSelections = false;
+        LoadAudioDevices(force: true);
         await PollUsbAsync(force: true);
         await BrowseWifiAsync();
     }
@@ -912,7 +924,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
             Rotation = Rotation,
             Mirror = Mirror,
             AudioEnabled = AudioEnabled,
-            AudioDeviceId = SelectedAudioDevice?.Device?.Id,
+            AudioDeviceId = audioDeviceSetting,
             NoiseSuppression = NoiseSuppression,
         };
         settingsStore.Save(settings);
@@ -920,7 +932,12 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
     partial void OnAudioEnabledChanged(bool value) => OnAudioSettingChanged();
 
-    partial void OnSelectedAudioDeviceChanged(AudioDeviceItem? value) => OnAudioSettingChanged();
+    partial void OnSelectedAudioDeviceChanged(AudioDeviceItem? value)
+    {
+        // Only the user's choice is remembered; list rebuilds resolve the remembered choice again.
+        if (!updatingSelections && value is not null) audioDeviceSetting = value.Device?.Id ?? AppSettings.SystemDefaultAudioDevice;
+        OnAudioSettingChanged();
+    }
 
     partial void OnNoiseSuppressionChanged(bool value) => OnAudioSettingChanged();
 
@@ -938,7 +955,7 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         try
         {
             if (controller is not { } current) return;
-            if (!AudioEnabled)
+            if (!AudioEnabled || !HasVirtualCable)
             {
                 StopAudioDisplay();
                 await current.StopAudioAsync(CancellationToken.None);
@@ -988,7 +1005,12 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
         AudioLevel = Math.Max(level, AudioLevel * 0.75);
     }
 
-    private void LoadAudioDevices(string? selectedId)
+    /// <summary>
+    /// Lists the playback devices again; without <paramref name="force"/> nothing happens when they did not change.
+    /// The microphone needs a virtual cable: without one the option turns off, and the cable is the output
+    /// unless the user picked another one.
+    /// </summary>
+    private void LoadAudioDevices(bool force)
     {
         IReadOnlyList<AudioOutputDevice> outputs;
         try
@@ -1000,10 +1022,52 @@ public sealed partial class MainViewModel : ViewModelBase, IAsyncDisposable
             Trace.TraceWarning($"Cannot list audio devices: {e.Message}");
             outputs = [];
         }
-        AudioDevices.Clear();
-        AudioDevices.Add(new AudioDeviceItem(null));
-        foreach (var output in outputs.OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase)) AudioDevices.Add(new AudioDeviceItem(output));
-        SelectedAudioDevice = AudioDevices.FirstOrDefault(d => d.Device?.Id == selectedId) ?? AudioDevices[0];
+        var signature = string.Join('\n', outputs.Select(o => $"{o.Id}\t{o.Name}"));
+        if (!force && signature == audioDevicesSignature) return;
+        audioDevicesSignature = signature;
+
+        var previousId = SelectedAudioDevice?.Device?.Id;
+        var wasEnabled = AudioEnabled;
+        var wasUpdating = updatingSelections;
+        updatingSelections = true;
+        try
+        {
+            AudioDevices.Clear();
+            AudioDevices.Add(new AudioDeviceItem(null));
+            foreach (var output in outputs.OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase)) AudioDevices.Add(new AudioDeviceItem(output));
+            var cable = AudioDevices
+                .Where(d => d.Device is not null && VirtualCables.IsVirtualCable(d.Device.Name))
+                .OrderBy(d => VirtualCables.Rank(d.Device!.Name))
+                .FirstOrDefault();
+            HasVirtualCable = cable is not null;
+            if (!HasVirtualCable) AudioEnabled = false;
+            SelectedAudioDevice = audioDeviceSetting switch
+            {
+                AppSettings.SystemDefaultAudioDevice => AudioDevices[0],
+                { } id when AudioDevices.FirstOrDefault(d => d.Device?.Id == id) is { } chosen => chosen,
+                _ => cable ?? AudioDevices[0],
+            };
+        }
+        finally
+        {
+            updatingSelections = wasUpdating;
+        }
+        // The output changed or the cable went away: restart or stop the audio to match.
+        if (!wasUpdating && (previousId != SelectedAudioDevice?.Device?.Id || wasEnabled != AudioEnabled)) _ = ApplyAudioAsync();
+    }
+
+    /// <summary>Opens VB-CABLE's download page in the browser.</summary>
+    [RelayCommand]
+    private void OpenCableDownload()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(CableDownloadUrl) { UseShellExecute = true });
+        }
+        catch (Exception e)
+        {
+            Trace.TraceWarning($"Cannot open {CableDownloadUrl}: {e.Message}");
+        }
     }
 
     private void SetAudioStatus(Func<string> text)

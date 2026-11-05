@@ -22,6 +22,7 @@
     <Compile Include="..\..\src\Shared\VirtualCameraChannel.cs" Link="Shared\VirtualCameraChannel.cs" />
     <!-- Only the settings model and its JSON context; the app itself is a Windows UI project. -->
     <Compile Include="..\..\src\OpenAcam.App\Settings\AppSettings.cs" Link="App\AppSettings.cs" />
+    <Compile Include="..\..\src\OpenAcam.Media.Windows\Audio\VirtualCables.cs" Link="Media\VirtualCables.cs" />
   </ItemGroup>
 
 </Project>

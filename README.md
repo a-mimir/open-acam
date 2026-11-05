@@ -19,7 +19,7 @@ Use an Android phone (Android 10+) as a webcam and microphone for Windows 11, ov
    - **Otherwise**: copy `phone\OpenACam.apk` from the OpenACam folder to the phone and install it.
 3. For WiFi, turn on **Allow WiFi connections** in the phone app settings, pick the phone marked "Wi-Fi" on the PC and type the PIN the phone shows the first time.
 4. Pick **OpenACam (Windows Virtual Camera)** in OBS, your browser or your video-call app.
-5. Audio: OBS captures it with an "Application Audio Capture" source for OpenACam; for other apps, play it on a virtual cable such as VB-CABLE and choose "CABLE Output" as the microphone.
+5. Audio: Windows has no virtual microphone without a driver, so the phone's microphone goes through a virtual audio cable. Install [VB-CABLE](https://vb-audio.com/Cable/) (free; Voicemeeter works too): OpenACam enables the microphone option once it finds a cable and plays into it. Then choose "CABLE Output" as the microphone in Zoom, Discord, a browser or OBS.
 
 ## Building
 
