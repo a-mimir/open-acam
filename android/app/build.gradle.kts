@@ -1,8 +1,29 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+}
+
+/**
+ * Release signing key, kept out of the repository: android/keystore.properties (storeFile, storePassword,
+ * keyAlias, keyPassword) or the OPENACAM_KEYSTORE_* environment variables (CI). Without it, release builds
+ * are unsigned.
+ */
+val releaseKey: Map<String, String>? = run {
+    val file = rootProject.file("keystore.properties")
+    val values = if (file.exists()) {
+        Properties().apply { file.inputStream().use(::load) }.let { props -> props.stringPropertyNames().associateWith(props::getProperty) }
+    } else {
+        mapOf(
+            "storeFile" to System.getenv("OPENACAM_KEYSTORE_FILE"),
+            "storePassword" to System.getenv("OPENACAM_KEYSTORE_PASSWORD"),
+            "keyAlias" to System.getenv("OPENACAM_KEY_ALIAS"),
+            "keyPassword" to System.getenv("OPENACAM_KEY_PASSWORD"),
+        ).filterValues { it != null }.mapValues { it.value!! }
+    }
+    values.takeIf { it.keys.containsAll(listOf("storeFile", "storePassword", "keyAlias", "keyPassword")) }
 }
 
 android {
@@ -13,13 +34,26 @@ android {
         applicationId = "dev.openacam"
         minSdk = 29
         targetSdk = 35
+        // Keep versionName equal to <Version> in pc/Directory.Build.props; installer/build.ps1 checks it.
         versionCode = 1
         versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = file(releaseKey.getValue("storeFile"))
+                storePassword = releaseKey.getValue("storePassword")
+                keyAlias = releaseKey.getValue("keyAlias")
+                keyPassword = releaseKey.getValue("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

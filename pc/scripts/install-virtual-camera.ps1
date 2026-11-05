@@ -21,6 +21,8 @@ $logDir = Join-Path $env:ProgramData "OpenAcam\logs"
 $dllName = "OpenAcam.VirtualCamera.dll"
 
 if (-not $Elevated) {
+    # A quote inside a PATH entry breaks vcvarsall.bat, which NativeAOT runs to find the linker.
+    $env:PATH = $env:PATH -replace '"', ''
     # NativeAOT finds the MSVC linker through vswhere.exe, which is not on PATH by default.
     $vsInstaller = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer"
     if (Test-Path $vsInstaller) { $env:PATH = "$vsInstaller;$env:PATH" }
