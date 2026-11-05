@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using OpenAcam.Core.Connection;
 using OpenAcam.Core.Protocol;
 using OpenAcam.Core.Video;
@@ -134,6 +135,8 @@ public sealed class PhoneController : IAsyncDisposable
         {
             throw new PlatformNotSupportedException("Video decoding needs Windows 11");
         }
-        return WindowsDecoders.Create(config);
+        var decoder = WindowsDecoders.Create(config);
+        Trace.TraceInformation($"Video decoder for {config.Codec} {config.Width}x{config.Height}: {WindowsDecoders.Describe(decoder)}");
+        return decoder;
     }
 }

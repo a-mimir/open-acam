@@ -30,6 +30,7 @@ const string Usage = """
           --wifi connects over TLS; the first time pass the PIN shown on the phone, later the printed
           token and fingerprint.
           --vcam also registers the "OpenACam" virtual camera and feeds it while streaming.
+          --software-decode decodes H.264 on the CPU even when the GPU can do it.
           --controls JSON applies camera controls from the first frame, e.g. '{"zoom":2,"awbMode":"daylight"}'.
           --set JSON (repeatable) sends SET_CONTROLS every 2 s; with --snapshot, a frame is saved before each.
           --audio also records the phone microphone (--raw-audio: without noise suppression);
@@ -207,7 +208,12 @@ static async Task<int> StreamAsync(IPhoneLink phoneLink, Options options, Cancel
     if (feed is not null) feed.ConsumersChanged += () => Console.WriteLine($"  virtual camera consumers: {feed.ActiveConsumers}");
 
     using var receiver = new VideoReceiver(
-        WindowsDecoders.Create,
+        config =>
+        {
+            var decoder = WindowsDecoders.Create(config, preferHardware: !options.SoftwareDecode);
+            Console.WriteLine($"Decoder: {WindowsDecoders.Describe(decoder)}");
+            return decoder;
+        },
         () => _ = connection.RequestKeyframeAsync(CancellationToken.None));
     Nv12Frame? lastFrame = null;
     var frameLock = new Lock();

@@ -24,18 +24,20 @@ internal sealed record Options(
     bool NoiseSuppression = true,
     string? WavPath = null,
     bool Play = false,
-    string? AudioDevice = null)
+    string? AudioDevice = null,
+    bool SoftwareDecode = false)
 {
     public static Options Parse(ReadOnlySpan<string> args)
     {
         var options = new Options(null, "0", VideoCodec.Mjpeg, 1280, 720, 30, 5, 8, 85, null);
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] is "--vcam" or "--audio" or "--raw-audio" or "--play")
+            if (args[i] is "--vcam" or "--audio" or "--raw-audio" or "--play" or "--software-decode")
             {
                 options = args[i] switch
                 {
                     "--vcam" => options with { VirtualCamera = true },
+                    "--software-decode" => options with { SoftwareDecode = true },
                     "--audio" => options with { Audio = true },
                     "--play" => options with { Audio = true, Play = true },
                     _ => options with { Audio = true, NoiseSuppression = false },

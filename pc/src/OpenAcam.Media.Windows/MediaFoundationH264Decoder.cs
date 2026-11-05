@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DirectN;
 using DirectN.Extensions;
@@ -9,44 +10,113 @@ namespace OpenAcam.Media.Windows;
 
 /// <summary>
 /// Decodes H.264 with the Microsoft H.264 decoder MFT in low-latency mode, producing NV12.
-/// Runs in software (no Direct3D manager), which is fast enough for 1080p30 and 720p60.
 /// </summary>
+/// <remarks>
+/// When the GPU has a video decoder the MFT runs on it (DXVA through a Direct3D 11 device) and the frame is
+/// copied back to memory; this takes most of the CPU work away (software decoding costs about 10 ms per
+/// 1080p frame). Without one, or if the GPU fails mid-stream, it decodes in software.
+/// </remarks>
 public sealed class MediaFoundationH264Decoder : IVideoDecoder
 {
     private const long HundredNanosecondsPerMicrosecond = 10;
 
-    private readonly IComObject<IMFTransform> transform;
+    private readonly int width;
+    private readonly int height;
+    private readonly int fps;
     private readonly int visibleWidth;
     private readonly int visibleHeight;
+    private IComObject<IMFTransform> transform = null!;
+    private GpuDevice? gpu;
     private OutputFormat output;
 
-    public MediaFoundationH264Decoder(int width, int height, int fps)
+    /// <param name="preferHardware">Try the GPU first; false always decodes in software.</param>
+    public MediaFoundationH264Decoder(int width, int height, int fps, bool preferHardware = true)
     {
         ComRuntime.EnsureMediaFoundationStarted();
+        this.width = width;
+        this.height = height;
+        this.fps = fps;
         visibleWidth = width & ~1;
         visibleHeight = height & ~1;
+        if (preferHardware)
+        {
+            try
+            {
+                Start(hardware: true);
+                return;
+            }
+            catch (Exception e)
+            {
+                Trace.TraceWarning($"Hardware H.264 decoding is not available, decoding in software: {e.Message}");
+            }
+        }
+        Start(hardware: false);
+    }
+
+    /// <summary>True while frames are decoded on the GPU.</summary>
+    public bool IsHardware => gpu is not null;
+
+    public Nv12Frame? Decode(EncodedVideoFrame frame)
+    {
+        try
+        {
+            return DecodeFrame(frame);
+        }
+        catch (Exception e) when (gpu is not null)
+        {
+            // A GPU reset or driver update loses the device. The caller skips to the next keyframe, which
+            // carries SPS/PPS, so a fresh software decoder picks the stream up from there.
+            Trace.TraceWarning($"Hardware H.264 decoding failed, switching to software: {e.Message}");
+            Stop();
+            Start(hardware: false);
+            throw;
+        }
+    }
+
+    public void Dispose() => Stop();
+
+    private void Start(bool hardware)
+    {
         transform = ComObject<IMFTransform>.CoCreate(Constants.CLSID_CMSH264DecoderMFT)
             ?? throw new InvalidOperationException("The Microsoft H.264 decoder is not available");
         try
         {
-            // Without low-latency mode the decoder buffers several frames before returning the first one.
             using (var attributes = transform.GetAttributes())
             {
+                // Without low-latency mode the decoder buffers several frames before returning the first one.
                 attributes?.Set(Constants.CODECAPI_AVLowLatencyMode, 1u);
+                if (hardware)
+                {
+                    if (attributes is null || attributes.Object.GetUINT32(Constants.MF_SA_D3D11_AWARE, out var aware).IsError || aware == 0)
+                    {
+                        throw new NotSupportedException("The H.264 decoder does not support Direct3D 11");
+                    }
+                    // The device manager must be set before the media types.
+                    gpu = GpuDevice.Create();
+                    gpu.AttachTo(transform.Object);
+                }
             }
-            SetInputType(width, height, fps);
+            SetInputType();
             output = SetOutputType();
             transform.Object.ProcessMessage(MFT_MESSAGE_TYPE.MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0).ThrowOnError();
             transform.Object.ProcessMessage(MFT_MESSAGE_TYPE.MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0).ThrowOnError();
         }
         catch
         {
-            transform.Dispose();
+            Stop();
             throw;
         }
     }
 
-    public Nv12Frame? Decode(EncodedVideoFrame frame)
+    private void Stop()
+    {
+        transform.Object.ProcessMessage(MFT_MESSAGE_TYPE.MFT_MESSAGE_NOTIFY_END_STREAMING, 0);
+        transform.Dispose();
+        gpu?.Dispose();
+        gpu = null;
+    }
+
+    private Nv12Frame? DecodeFrame(EncodedVideoFrame frame)
     {
         using var input = CreateInputSample(frame);
         var hr = transform.Object.ProcessInput(0, input.Object, 0);
@@ -61,13 +131,7 @@ public sealed class MediaFoundationH264Decoder : IVideoDecoder
         return Drain(decoded);
     }
 
-    public void Dispose()
-    {
-        transform.Object.ProcessMessage(MFT_MESSAGE_TYPE.MFT_MESSAGE_NOTIFY_END_STREAMING, 0);
-        transform.Dispose();
-    }
-
-    private void SetInputType(int width, int height, int fps)
+    private void SetInputType()
     {
         Functions.MFCreateMediaType(out var created).ThrowOnError();
         using var type = new ComObject<IMFMediaType>(created);
@@ -156,7 +220,8 @@ public sealed class MediaFoundationH264Decoder : IVideoDecoder
             }
             else
             {
-                // FromPointer takes ownership of the reference the decoder handed over.
+                // FromPointer takes ownership of the reference the decoder handed over. GPU samples come from a
+                // small pool, so it goes back as soon as the frame is copied.
                 using var fromDecoder = ComObject.FromPointer<IMFSample>(buffers[0].pSample)
                     ?? throw new InvalidOperationException("The decoder returned no sample");
                 frame = CopyFrame(fromDecoder.Object);
@@ -176,16 +241,19 @@ public sealed class MediaFoundationH264Decoder : IVideoDecoder
         return sample;
     }
 
-    /// <summary>Copies the visible area out of the decoder's (padded, possibly strided) NV12 buffer.</summary>
+    /// <summary>
+    /// Copies the visible area out of the decoder's (padded, possibly strided) NV12 buffer. A GPU buffer is read
+    /// back by Media Foundation when it is locked.
+    /// </summary>
     private unsafe Nv12Frame CopyFrame(IMFSample sample)
     {
         sample.GetSampleTime(out var time);
         sample.ConvertToContiguousBuffer(out var contiguous).ThrowOnError();
         using var buffer = new ComObject<IMFMediaBuffer>(contiguous);
 
-        int width = Math.Min(visibleWidth, output.CodedWidth) & ~1;
-        int height = Math.Min(visibleHeight, output.CodedHeight) & ~1;
-        var frame = Nv12Frame.Rent(width, height, time / HundredNanosecondsPerMicrosecond, output.FullRange);
+        int frameWidth = Math.Min(visibleWidth, output.CodedWidth) & ~1;
+        int frameHeight = Math.Min(visibleHeight, output.CodedHeight) & ~1;
+        var frame = Nv12Frame.Rent(frameWidth, frameHeight, time / HundredNanosecondsPerMicrosecond, output.FullRange);
         try
         {
             if (buffer.Object is IMF2DBuffer buffer2D && buffer2D.Lock2D(out var scanline0, out var pitch).IsSuccess)
@@ -222,17 +290,17 @@ public sealed class MediaFoundationH264Decoder : IVideoDecoder
 
     private unsafe void CopyPlanes(byte* source, int pitch, Nv12Frame frame)
     {
-        int width = frame.Width;
+        int frameWidth = frame.Width;
         var y = frame.Y;
         var uv = frame.UV;
         byte* chroma = source + pitch * output.CodedHeight;
         for (int row = 0; row < frame.Height; row++)
         {
-            new ReadOnlySpan<byte>(source + row * pitch, width).CopyTo(y.Slice(row * width, width));
+            new ReadOnlySpan<byte>(source + row * pitch, frameWidth).CopyTo(y.Slice(row * frameWidth, frameWidth));
         }
         for (int row = 0; row < frame.Height / 2; row++)
         {
-            new ReadOnlySpan<byte>(chroma + row * pitch, width).CopyTo(uv.Slice(row * width, width));
+            new ReadOnlySpan<byte>(chroma + row * pitch, frameWidth).CopyTo(uv.Slice(row * frameWidth, frameWidth));
         }
     }
 
@@ -243,4 +311,69 @@ public sealed class MediaFoundationH264Decoder : IVideoDecoder
         bool FullRange,
         uint BufferSize,
         bool ProvidesSamples);
+
+    /// <summary>A Direct3D 11 device with video support, handed to the decoder through a DXGI device manager.</summary>
+    private sealed class GpuDevice : IDisposable
+    {
+        private readonly IComObject<ID3D11Device> device;
+        private readonly IComObject<IMFDXGIDeviceManager> manager;
+
+        private GpuDevice(IComObject<ID3D11Device> device, IComObject<IMFDXGIDeviceManager> manager)
+        {
+            this.device = device;
+            this.manager = manager;
+        }
+
+        public static GpuDevice Create()
+        {
+            var device = D3D11Functions.D3D11CreateDevice(null!, D3D_DRIVER_TYPE.D3D_DRIVER_TYPE_HARDWARE, D3D11_CREATE_DEVICE_FLAG.D3D11_CREATE_DEVICE_VIDEO_SUPPORT)
+                ?? throw new NotSupportedException("No Direct3D 11 device with video support");
+            try
+            {
+                // The decoder's worker threads and the readback share the device's immediate context.
+                if (device.Object is ID3D10Multithread multithread) multithread.SetMultithreadProtected(true);
+                Functions.MFCreateDXGIDeviceManager(out var token, out var created).ThrowOnError();
+                var manager = new ComObject<IMFDXGIDeviceManager>(created);
+                nint pointer = ComObject.ToComInstanceOfType<ID3D11Device>(device.Object);
+                try
+                {
+                    manager.Object.ResetDevice(pointer, token).ThrowOnError();
+                }
+                catch
+                {
+                    manager.Dispose();
+                    throw;
+                }
+                finally
+                {
+                    Marshal.Release(pointer);
+                }
+                return new GpuDevice(device, manager);
+            }
+            catch
+            {
+                device.Dispose();
+                throw;
+            }
+        }
+
+        public void AttachTo(IMFTransform transform)
+        {
+            nint pointer = ComObject.ToComInstanceOfType<IMFDXGIDeviceManager>(manager.Object);
+            try
+            {
+                transform.ProcessMessage(MFT_MESSAGE_TYPE.MFT_MESSAGE_SET_D3D_MANAGER, (nuint)pointer).ThrowOnError();
+            }
+            finally
+            {
+                Marshal.Release(pointer);
+            }
+        }
+
+        public void Dispose()
+        {
+            manager.Dispose();
+            device.Dispose();
+        }
+    }
 }

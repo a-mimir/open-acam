@@ -13,6 +13,10 @@ namespace OpenAcam.App.Controls;
 /// Shows decoded frames, fitted to the control with rotation and mirroring. <see cref="SubmitFrame"/> may be
 /// called from any thread: frames are converted there and only the newest one is presented.
 /// </summary>
+/// <remarks>
+/// Frames shown at half their size or less are converted at half resolution (a quarter of the CPU work and
+/// of the texture upload, and smoother than skipping pixels); nothing is converted while the window is minimized.
+/// </remarks>
 public sealed class VideoView : Control
 {
     public static readonly StyledProperty<int> RotationProperty = AvaloniaProperty.Register<VideoView, int>(nameof(Rotation));
@@ -22,6 +26,10 @@ public sealed class VideoView : Control
     private WriteableBitmap? bitmap;
     private BgraFrame? pending;
     private int presentQueued;
+    private volatile bool halfSize;
+    private volatile bool hidden = true;
+    private Window? window;
+    private PixelSize sourceSize;
 
     static VideoView()
     {
@@ -47,8 +55,18 @@ public sealed class VideoView : Control
         BgraFrame converted;
         try
         {
-            converted = BgraFrame.Rent(frame.Width, frame.Height);
-            Nv12Converter.ToBgra(frame, converted.Pixels, converted.Stride);
+            if (hidden) return;
+            var size = new PixelSize(frame.Width, frame.Height);
+            if (halfSize)
+            {
+                converted = BgraFrame.Rent(frame.Width / 2, frame.Height / 2, size);
+                Nv12Converter.ToBgraHalf(frame, converted.Pixels, converted.Stride);
+            }
+            else
+            {
+                converted = BgraFrame.Rent(frame.Width, frame.Height, size);
+                Nv12Converter.ToBgra(frame, converted.Pixels, converted.Stride);
+            }
         }
         finally
         {
@@ -65,6 +83,28 @@ public sealed class VideoView : Control
         bitmap?.Dispose();
         bitmap = null;
         InvalidateVisual();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        window = TopLevel.GetTopLevel(this) as Window;
+        if (window is not null) window.PropertyChanged += OnWindowPropertyChanged;
+        UpdateVisibility();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (window is not null) window.PropertyChanged -= OnWindowPropertyChanged;
+        window = null;
+        UpdateVisibility();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BoundsProperty || change.Property == RotationProperty) UpdateResolution();
     }
 
     public override void Render(DrawingContext context)
@@ -96,6 +136,8 @@ public sealed class VideoView : Control
         if (frame is null) return;
         try
         {
+            sourceSize = frame.SourceSize;
+            UpdateResolution();
             if (bitmap is null || bitmap.PixelSize.Width != frame.Width || bitmap.PixelSize.Height != frame.Height)
             {
                 bitmap?.Dispose();
@@ -123,12 +165,33 @@ public sealed class VideoView : Control
         InvalidateVisual();
     }
 
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty || e.Property == IsVisibleProperty) UpdateVisibility();
+    }
+
+    private void UpdateVisibility() =>
+        hidden = window is null || !window.IsVisible || window.WindowState == WindowState.Minimized;
+
+    /// <summary>Picks the conversion size for the next frames from how large the last one is drawn on screen.</summary>
+    private void UpdateResolution()
+    {
+        if (sourceSize.Width == 0 || sourceSize.Height == 0) return;
+        bool sideways = Rotation is 90 or 270;
+        double contentWidth = sideways ? sourceSize.Height : sourceSize.Width;
+        double contentHeight = sideways ? sourceSize.Width : sourceSize.Height;
+        double scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        double scale = Math.Min(Bounds.Width / contentWidth, Bounds.Height / contentHeight) * scaling;
+        halfSize = scale > 0 && scale <= 0.5;
+    }
+
     private sealed class BgraFrame
     {
-        private BgraFrame(int width, int height, byte[] pixels)
+        private BgraFrame(int width, int height, PixelSize sourceSize, byte[] pixels)
         {
             Width = width;
             Height = height;
+            SourceSize = sourceSize;
             Pixels = pixels;
         }
 
@@ -136,12 +199,15 @@ public sealed class VideoView : Control
 
         public int Height { get; }
 
+        /// <summary>Size of the decoded frame (twice the bitmap size when converted at half resolution).</summary>
+        public PixelSize SourceSize { get; }
+
         public int Stride => Width * 4;
 
         public byte[] Pixels { get; }
 
-        public static BgraFrame Rent(int width, int height) =>
-            new(width, height, ArrayPool<byte>.Shared.Rent(width * height * 4));
+        public static BgraFrame Rent(int width, int height, PixelSize sourceSize) =>
+            new(width, height, sourceSize, ArrayPool<byte>.Shared.Rent(width * height * 4));
 
         public void Return() => ArrayPool<byte>.Shared.Return(Pixels);
     }
