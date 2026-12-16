@@ -2,6 +2,8 @@
 
 Use an Android phone as a webcam and microphone on Windows 11, over USB or Wi-Fi.
 
+I made this because I couldn't find another app that did what I needed to use my phone as a proper webcam for streaming and recording (no watermarks, no subscriptions, real camera controls, low CPU usage, and a native Windows virtual camera). Built with Claude and Gemini.
+
 ![OpenACam PC app](docs/images/pc-app.png)
 
 It uses the Windows 11 virtual camera API (`MFCreateVirtualCamera`), so it shows up as **OpenACam (Windows Virtual Camera)** in OBS, Zoom, Teams, Discord, and browsers without needing a kernel driver.
